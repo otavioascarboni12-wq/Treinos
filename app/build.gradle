@@ -1,0 +1,49 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.otavio.treinos'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.otavio.treinos'
+        minSdk 26          // Android 8.0 ou mais novo
+        targetSdk 35
+        // No GitHub, cada build ganha um número maior, para o celular aceitar como atualização
+        versionCode (System.getenv('GITHUB_RUN_NUMBER') ?: '0').toInteger() + 10
+        versionName '1.1'
+    }
+
+    // Assinatura fixa: todo APK sai com a mesma chave, então dá para instalar
+    // a versão nova por cima da antiga sem perder os dados.
+    signingConfigs {
+        app {
+            storeFile file('treinos.jks')
+            storePassword 'treinos-app'
+            keyAlias 'treinos'
+            keyPassword 'treinos-app'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.app
+        }
+        debug {
+            signingConfig signingConfigs.app
+        }
+    }
+
+    lint {
+        checkReleaseBuilds false   // não trava o build por avisos
+        abortOnError false
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+// Sem dependências: o app usa só o WebView que já vem no Android.
