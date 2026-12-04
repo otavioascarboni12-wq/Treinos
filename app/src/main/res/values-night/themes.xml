@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tema escuro -->
+    <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:colorPrimary">#B93C0A</item>
+        <item name="android:colorAccent">#F26B1D</item>
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
+</resources>
