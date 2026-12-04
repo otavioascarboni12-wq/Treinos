@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tema claro (o app segue o modo claro/escuro do celular) -->
+    <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">#B93C0A</item>
+        <item name="android:colorAccent">#C2410C</item>
+        <item name="android:windowBackground">@android:color/white</item>
+    </style>
+</resources>

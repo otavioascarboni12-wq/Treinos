@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Treinos</string>
+    <string name="widget_desc">Treinos da semana, próxima ficha e último recorde</string>
+    <string name="widget_treinar">Treinar</string>
+    <string name="widget_vazio">Abra o app para começar</string>
+</resources>
