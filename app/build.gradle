@@ -11,7 +11,7 @@ android {
         minSdk 26          // Android 8.0 ou mais novo
         targetSdk 35
         // No GitHub, cada build ganha um número maior, para o celular aceitar como atualização
-        versionCode (System.getenv('GITHUB_RUN_NUMBER') ?: '0').toInteger() + 10
+        versionCode = (System.getenv('GITHUB_RUN_NUMBER') ?: '0').toInteger() + 10
         versionName '1.1'
     }
 
