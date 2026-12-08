@@ -211,6 +211,9 @@ button.ghost.on{background:var(--ors)}
 .pex.hd{font-size:13px;color:var(--mut);margin-bottom:2px}
 .pex input,.pex select{min-height:40px;padding:6px 8px}
 @media(max-width:600px){.pex{grid-template-columns:minmax(0,1fr) 4em 4em}.pex>:first-child{grid-column:1/-1}.pex>select{grid-column:1/2}.pex>.mini{grid-column:1/-1;display:flex;justify-content:flex-end}.pex.hd{display:none}.pex{padding-bottom:8px;border-bottom:1px solid var(--line)}}
+.pexp{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 10px;align-items:end;padding:10px 12px;margin:0 0 10px;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.pexp .fine{grid-column:1/-1;margin:0}
+.pexs{font-size:13px;color:var(--or);font-weight:600;margin:-2px 0 8px}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .row>input{flex:1;min-width:160px}
 .scroll{overflow-x:auto}
@@ -263,6 +266,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto;b
 <dialog id="dlg" aria-label="Janela"><div class="dlg" id="dlg-c"></div></dialog>
 <div class="toast" id="toast" hidden><span id="toast-t"></span><button type="button" id="toast-b" class="hide">Desfazer</button></div>
 <datalist id="exlist"></datalist>
+<script src="fb.js"></script>
 <script>
 {
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
@@ -318,15 +322,40 @@ const navLive=()=>{$('#nav .cta').classList.toggle('live',!!session);$('#ncta').
 const saveSess=()=>{lsSet(LSS,session);navLive()};
 function setSync(k){const m={conta:'Salvo na sua conta',local:AB?'Salvo neste aparelho':'Salvo neste navegador',carregando:'Sincronizando…',lento:'Conta fora de alcance, salvando neste navegador',erro:'Falha ao salvar na conta, cópia neste navegador'};const el=$('#sync');el.className='sync'+(k==='conta'?' ok':'');el.lastChild.textContent=m[k]||m.local}
 function enq(fn){chain=chain.then(fn).catch(e=>{console.warn(e);setSync('erro');if(e&&e.code==='quota_exceeded')toast('Espaço da conta cheio: exporte um backup e apague treinos antigos')})}
-const cfgBody=()=>({plans:S.plans,goals:S.goals,body:S.body,rest:S.rest,profile:S.profile,bar:S.bar,plates:S.plates,photos:S.photos,hc:S.hc});
+const cfgBody=()=>({plans:S.plans,goals:S.goals,body:S.body,rest:S.rest,profile:S.profile,bar:S.bar,plates:S.plates,hc:S.hc});
 function uploadAll(){if(!col)return;enq(()=>col.doc('cfg').set(cfgBody()));S.workouts.forEach(w=>enq(()=>col.doc('w-'+w.id).set(w)))}
 function leaveSample(){if(!S.sample)return;S.workouts=[];S.body=[];S.sample=false;saveLocal();$('.note.sm-note')?.remove();uploadAll()}
 function putW(w){saveLocal();if(S.hc&&!S.sample)hcSend([w]);if(col&&!S.sample)enq(()=>col.doc('w-'+w.id).set(w))}
 function rmW(id){saveLocal();if(S.hc)call('healthDelete',id);if(col&&!S.sample)enq(()=>col.doc('w-'+id).delete())}
 function putCfg(){leaveSample();saveLocal();if(!col)return;clearTimeout(cfgT);cfgT=setTimeout(()=>enq(()=>col.doc('cfg').set(cfgBody())),700)}
+/* ---------- conta por e-mail (Firebase) ----------
+   As chaves abaixo são públicas (identificam o projeto); quem protege os dados são as regras
+   do Firestore: cada conta só lê e grava em users/<id da conta>/... */
+const FBCFG={apiKey:"AIzaSyC8sHxIt7eHcTT27pdVAZVAJF7IeuWh4u0",authDomain:"treinos-8c276.firebaseapp.com",projectId:"treinos-8c276",storageBucket:"treinos-8c276.firebasestorage.app",messagingSenderId:"212821743889",appId:"1:212821743889:web:d8eed6d940c46f168a14b0"};
+let fb=null,fbUser=null;
+function fbStart(){if(!window.FB)return false;try{fb=window.FB.init(FBCFG)}catch(e){console.warn(e);return false}
+  fb.onUser(async u=>{fbUser=u||null;if(!u){col=null;setSync('local');if(view==='perfil')render();return}
+    setSync('carregando');const c=fb.collection(u.uid);
+    try{const snap=await c.get();col=c;mergeCloud(snap);setSync('conta')}catch(e){console.warn(e);setSync('erro')}
+    if(view==='perfil'||view==='painel')render()});
+  return true}
+/* Junta o que está no aparelho com o que está na conta. No mesmo treino (mesmo id), vale o da conta. */
+function mergeCloud(snap){let cfg=null;const ws=[];for(const d of snap.docs){const v=d.data();if(!v)continue;if(d.id==='cfg')cfg=v;else if(d.id.startsWith('w-'))ws.push(v)}
+  const L=S.sample?norm({}):S,c=cfg||{},cloudIds=new Set(ws.map(w=>sid(w.id)));
+  const un=(a,b,k)=>{const m=new Map(arr(a).map(x=>[x[k],x]));for(const x of arr(b))if(x&&x[k]!=null)m.set(x[k],x);return[...m.values()]};
+  const byId=new Map(L.workouts.map(w=>[w.id,w]));for(const w of ws)byId.set(sid(w.id),w);
+  S=norm({...L,...c,workouts:[...byId.values()],plans:un(L.plans,c.plans,'id'),goals:un(L.goals,c.goals,'id'),body:un(L.body,c.body,'date'),photos:L.photos,profile:{...L.profile,...(c.profile||{})},hc:L.hc,sample:false});
+  saveLocal();enq(()=>col.doc('cfg').set(cfgBody()));S.workouts.filter(w=>!cloudIds.has(w.id)).forEach(w=>enq(()=>col.doc('w-'+w.id).set(w)));render()}
+const AUTHERR={'auth/invalid-credential':'E-mail ou senha incorretos','auth/wrong-password':'E-mail ou senha incorretos','auth/user-not-found':'Não existe conta com esse e-mail','auth/email-already-in-use':'Já existe uma conta com esse e-mail. Use Entrar','auth/weak-password':'A senha precisa ter pelo menos 6 caracteres','auth/invalid-email':'E-mail inválido','auth/missing-password':'Digite a senha','auth/network-request-failed':'Sem internet. Tente de novo quando estiver conectado','auth/too-many-requests':'Muitas tentativas. Espere alguns minutos'};
+const authMsg=e=>AUTHERR[e&&e.code]||'Não deu certo: '+((e&&e.code)||'erro desconhecido');
+function contaHTML(){if(!fb)return '<p class="hint">Conta indisponível nesta versão.</p>';
+  if(fbUser)return `<p class="out">Conectado como <b>${esc(fbUser.email)}</b>. Treinos, fichas, medidas e metas ficam salvos na sua conta: entre com o mesmo e-mail em outro celular para ver tudo lá.</p><p class="fine">As fotos de progresso ficam só neste aparelho (use o backup para levá-las).</p><div class="row" style="margin-top:12px"><button data-a="fbout">Sair da conta</button></div>`;
+  return `<p class="hint">Entre com e-mail e senha para guardar seus treinos na nuvem e não perder nada se trocar de celular. O que já está neste aparelho vai junto.</p><form id="fa" class="form"><label class="full">E-mail<input type="email" id="fa-email" autocomplete="email" inputmode="email" required></label><label class="full">Senha<input type="password" id="fa-pass" autocomplete="current-password" minlength="6" required></label><div class="full row"><button class="pri" type="submit" data-m="in">Entrar</button><button type="submit" data-m="up">Criar conta</button><button type="button" class="ghost" data-a="fbreset">Esqueci a senha</button></div></form><p class="fine">A senha precisa ter pelo menos 6 caracteres. As fotos de progresso não vão para a nuvem.</p>`}
+
 async function cloud(){
   /* No app Android: "Exportar backup" usa a tela de salvar arquivo do celular */
   if(window.AndroidBridge)DL={save:o=>new Promise((ok,no)=>{window.__saveDone=r=>r?ok():no({code:'declined'});window.AndroidBridge.saveFile(o.filename,o.data)})};
+  if(fbStart())return;
   try{
     if(!window.claude||!window.claude.use)return setSync('local');
     window.claude.use('downloads').then(d=>{DL=d}).catch(()=>{});
@@ -455,7 +484,7 @@ function sessView(){const s=session,tot=s.ex.reduce((a,e)=>a+e.sets.length,0),dn
   return `${st?`<div class="note"><span>Este treino está aberto desde ${fd(ymd(t0))} às ${pad(t0.getHours())}:${pad(t0.getMinutes())}. Confira a <b>duração</b> antes de finalizar${s.last?': calculei até a última série concluída':''}.</span></div>`:''}<div class="head"><div><h1>${esc(s.name||'Treino')}</h1><p class="sub">${s.editId?'Editando treino salvo':st?`aberto há ${Math.floor((Date.now()-s.start)/3600e3)} h`:'<span id="elapsed">0:00</span> em andamento'} · <span id="sdone">${dn} de ${tot}</span> séries concluídas</p></div><div class="acts"><button data-a="discard">${s.editId?'Cancelar edição':'Descartar'}</button><button class="pri" data-a="finish">${s.editId?'Salvar alterações':'Finalizar treino'}</button></div></div>
   <div class="meta"><label>Nome do treino<input id="s-name" value="${esc(s.name)}"></label><label>Data<input type="date" id="s-date" value="${esc(s.date)}"></label>${s.editId||st?`<label>Duração (min)<input id="s-dur" inputmode="numeric" value="${esc(s.dur||'')}"></label>`:`<label>Descanso padrão<select id="s-rest">${[45,60,90,120,180].map(v=>`<option value="${v}"${v===S.rest?' selected':''}>${v<60?v+' s':mmss(v)+' min'}</option>`).join('')}</select></label>`}</div>
   ${s.editId?'':'<p class="hint">Preencha <b>kg</b> e <b>reps</b> e toque no <b>✓</b> ao terminar cada série. O descanso começa sozinho. Toque no número da série para marcar <b>A</b> (aquecimento), <b>D</b> (drop set) ou <b>F</b> (até a falha). RPE é opcional: o esforço de 1 a 10. Em <b>⛓ Supersérie</b>, o descanso só começa depois do último exercício do bloco.</p>'}
-  ${(()=>{const sm=ssMap(s.ex);return s.ex.map((e,i)=>{const l=lastOf(e.name,s.editId),m=sm[i];return `<div class="ex${m?' ssc':''}${m&&m.end?' sse':''}" data-i="${i}"><div class="exh"><div><h3>${esc(e.name)}${m?` <span class="tag">Supersérie ${m.L}</span>`:''}</h3><small>${esc(e.group)}${l?` · última vez (${fd(l.date)}): ${l.sets.map(fmtSet).join(', ')}`:' · primeira vez'}</small></div><div class="acts"><button class="sm ghost" data-a="plates">Anilhas</button>${i<s.ex.length-1?`<button class="sm ghost${e.ss?' on':''}" data-a="ss" aria-pressed="${!!e.ss}" aria-label="Fazer supersérie com o próximo exercício">⛓ Supersérie</button>`:''}<button class="sm ghost" data-a="exup" aria-label="Mover para cima"${i?'':' disabled'}>↑</button><button class="sm ghost" data-a="rmex">Remover</button></div></div>
+  ${(()=>{const sm=ssMap(s.ex);return s.ex.map((e,i)=>{const l=lastOf(e.name,s.editId),m=sm[i];return `<div class="ex${m?' ssc':''}${m&&m.end?' sse':''}" data-i="${i}"><div class="exh"><div><h3>${esc(e.name)}${m?` <span class="tag">Supersérie ${m.L}</span>`:''}</h3><small>${esc(e.group)}${l?` · última vez (${fd(l.date)}): ${l.sets.map(fmtSet).join(', ')}`:' · primeira vez'}${e.pnote?`<b class="up" style="display:block;margin-top:2px">${esc(e.pnote)}</b>`:''}</small></div><div class="acts"><button class="sm ghost" data-a="plates">Anilhas</button>${i<s.ex.length-1?`<button class="sm ghost${e.ss?' on':''}" data-a="ss" aria-pressed="${!!e.ss}" aria-label="Fazer supersérie com o próximo exercício">⛓ Supersérie</button>`:''}<button class="sm ghost" data-a="exup" aria-label="Mover para cima"${i?'':' disabled'}>↑</button><button class="sm ghost" data-a="rmex">Remover</button></div></div>
     <div class="sets"><div class="set hd"><span style="text-align:center">#</span><span style="text-align:center">kg</span><span style="text-align:center">reps</span><span style="text-align:center">RPE</span><span></span><span></span></div>${(()=>{let n=0;return e.sets.map((x,j)=>{const t=STL[x.t]?x.t:'n';const lab=t==='w'?'A':(++n)+(t==='n'?'':STL[t]);return `<div class="set${x.done?' done':''}" data-j="${j}"><button type="button" class="stype t-${t}" data-a="stype" aria-label="Série ${j+1}: ${ST[t]}. Toque para mudar o tipo">${lab}</button><input inputmode="decimal" data-f="kg" value="${esc(x.kg)}" aria-label="Carga da série ${j+1}"><input inputmode="numeric" data-f="reps" value="${esc(x.reps)}" aria-label="Repetições da série ${j+1}"><input inputmode="decimal" data-f="rpe" value="${esc(x.rpe??'')}" placeholder="–" aria-label="Esforço RPE da série ${j+1}, de 1 a 10"><button class="chk" data-a="done" aria-label="Concluir série ${j+1}" aria-pressed="${!!x.done}">✓</button><button class="ghost x" data-a="rmset" aria-label="Remover série ${j+1}">×</button></div>`}).join('')})()}</div><button class="sm" data-a="addset">+ Série</button></div>`}).join('')})()}
   ${s.ex.length?'':'<p class="empty">Adicione o primeiro exercício abaixo.</p>'}
   <section class="panel"><form id="fx" class="form"><label style="grid-column:span 2">Adicionar exercício<input id="nx" list="exlist" placeholder="Ex.: Supino reto" autocomplete="off"></label><label>Grupo<select id="ng"><option value="">Automático</option>${opts(GROUPS)}</select></label><button type="submit">Adicionar</button></form></section>
@@ -485,9 +514,13 @@ V.progresso=()=>{const cnt={};for(const w of S.workouts)if(w.type==='musc')for(c
   <section class="panel"><div class="ph"><h2>Cardio por semana</h2><span class="muted small">km</span></div><div class="fig" data-c="km" style="height:220px"></div><p class="out">Neste mês: <b>${nf(kmM)} km</b> em ${cm.length} sessões${pace?` · pace médio de corrida <b>${mmss(pace*60)}/km</b> (últimas ${pc.length})`:''}.<br>HIIT nos últimos 30 dias: <b>${hi.length}</b> sessões${rpe?`, esforço médio RPE <b>${nf(rpe)}</b>`:''}.</p></section>
   <section class="panel row" style="justify-content:space-between"><span>Peso, medidas e IMC ficam no seu <b>Perfil</b>.</span><button class="sm" data-a="jumpto" data-v="perfil" data-t="p-corpo">Ver corpo e IMC</button></section>`};
 
+const openP=new Set();
+const pPrev=e=>{const R=parseInt(e.reps)||10,n=Math.max(1,parseInt(e.sets)||3),dk=num(e.dkg),dr=parseInt(e.dreps)||0,l=lastOf(e.name),k0=l?num(l.sets[0].kg):40,inc=nf(num(e.inc)||2.5,2);
+  return `Exemplo de séries${l?'':' (começando em 40 kg)'}: ${Array.from({length:n},(_,j)=>`${nf(r2(k0+j*dk),2)} kg × ${Math.max(1,R+j*dr)}`).join(', ')}. `+(e.prog==='carga'?`Quando você completar todas as reps, o treino seguinte começa com +${inc} kg.`:e.prog==='reps'?`Quando completar todas, sobe 1 rep no treino seguinte. Ao passar de ${parseInt(e.rmax)||R+4} reps, sobe ${inc} kg e volta para ${R} reps.`:'Sem progressão automática: a carga repete a da última vez.')};
+function pexPanel(e,k){return `<div class="pexp" data-k="${k}"><label>Progressão entre treinos<select data-pe="prog"><option value="">Nenhuma</option><option value="carga"${e.prog==='carga'?' selected':''}>Subir a carga</option><option value="reps"${e.prog==='reps'?' selected':''}>Subir as reps, depois a carga</option></select></label>${e.prog?`<label>Aumento de carga (kg)<input data-pe="inc" inputmode="decimal" value="${esc(e.inc??'')}" placeholder="2,5"></label>`:''}${e.prog==='reps'?`<label>Reps máximas<input data-pe="rmax" inputmode="numeric" value="${esc(e.rmax??'')}" placeholder="${(parseInt(e.reps)||8)+4}"></label>`:''}<label>Pirâmide: kg a mais por série<input data-pe="dkg" inputmode="decimal" value="${esc(e.dkg??'')}" placeholder="0 (ex.: 10)"></label><label>Pirâmide: reps por série<input data-pe="dreps" inputmode="numeric" value="${esc(e.dreps??'')}" placeholder="0 (ex.: -2)"></label><p class="fine">${esc(pPrev(e))}</p></div>`}
 V.planos=()=>`<button class="ghost back" data-a="go" data-v="treinar">← Voltar para Treinar</button><div class="head"><div><h1>Minhas fichas</h1><p class="sub">Cada ficha é uma lista de exercícios com séries e repetições. Em <b>Treinar</b> você escolhe a ficha e registra as cargas. Tudo aqui salva sozinho.</p></div><button class="pri" data-a="addplan">+ Nova ficha</button></div>
   <div class="grid2">${S.plans.map(p=>`<section class="panel" data-pid="${esc(p.id)}"><div class="row" style="margin-bottom:12px"><label style="flex:1;min-width:160px">Nome da ficha<input data-pf="name" value="${esc(p.name)}" placeholder="Ex.: A · Peito e tríceps" style="font-weight:700"></label><button class="sm ghost" data-a="delplan">Excluir ficha</button></div>
-    <div class="pex hd"><span>Exercício</span><span>Grupo</span><span>Séries</span><span>Reps</span><span></span></div>${p.ex.map((e,k)=>`<div class="pex" data-k="${k}"><input list="exlist" data-pe="name" value="${esc(e.name)}" aria-label="Exercício" placeholder="Nome do exercício"><select data-pe="group" aria-label="Grupo muscular">${opts(GROUPS,e.group||'Outro')}</select><input inputmode="numeric" data-pe="sets" value="${esc(e.sets)}" aria-label="Séries" placeholder="Séries"><input inputmode="numeric" data-pe="reps" value="${esc(e.reps)}" aria-label="Repetições" placeholder="Reps"><span class="mini">${k<p.ex.length-1?`<button class="sm ghost${e.ss?' on':''}" data-a="pss" aria-pressed="${!!e.ss}" aria-label="Supersérie com o próximo exercício" title="Supersérie com o próximo">⛓</button>`:''}<button class="sm ghost" data-a="pup" aria-label="Mover para cima"${k?'':' disabled'}>↑</button><button class="sm ghost" data-a="prm" aria-label="Remover exercício">×</button></span></div>`).join('')}
+    <div class="pex hd"><span>Exercício</span><span>Grupo</span><span>Séries</span><span>Reps</span><span></span></div>${p.ex.map((e,k)=>`<div class="pex" data-k="${k}"><input list="exlist" data-pe="name" value="${esc(e.name)}" aria-label="Exercício" placeholder="Nome do exercício"><select data-pe="group" aria-label="Grupo muscular">${opts(GROUPS,e.group||'Outro')}</select><input inputmode="numeric" data-pe="sets" value="${esc(e.sets)}" aria-label="Séries" placeholder="Séries"><input inputmode="numeric" data-pe="reps" value="${esc(e.reps)}" aria-label="Repetições" placeholder="Reps"><span class="mini"><button class="sm ghost${openP.has(p.id+':'+k)?' on':''}" data-a="pcfg" aria-expanded="${openP.has(p.id+':'+k)}" aria-label="Progressão e pirâmide" title="Progressão e pirâmide">⚙</button>${k<p.ex.length-1?`<button class="sm ghost${e.ss?' on':''}" data-a="pss" aria-pressed="${!!e.ss}" aria-label="Supersérie com o próximo exercício" title="Supersérie com o próximo">⛓</button>`:''}<button class="sm ghost" data-a="pup" aria-label="Mover para cima"${k?'':' disabled'}>↑</button><button class="sm ghost" data-a="prm" aria-label="Remover exercício">×</button></span></div>${openP.has(p.id+':'+k)?pexPanel(e,k):progTxt(e)?`<div class="pexs">${esc(progTxt(e))}</div>`:''}`).join('')}
     <div class="row" style="margin-top:10px;justify-content:space-between"><button class="sm" data-a="padd">+ Exercício</button><button class="sm pri" data-a="start" data-id="${esc(p.id)}">Iniciar esta ficha</button></div></section>`).join('')||'<section class="panel"><p class="empty">Você ainda não tem fichas.</p><button class="pri big" data-a="addplan" style="margin-top:0">Criar minha primeira ficha</button></section>'}</div>`;
 
 /* ---------- perfil: dados, IMC e estimativas ---------- */
@@ -521,7 +554,8 @@ function corpoHTML(){const b=bodyNow();
   ${anyEst||b.tmb?`<p class="fine">Os valores marcados como <b>suposição</b> ou <b>estimativa</b> são calculados, não medidos: ${b.vals.gord&&b.vals.gord.est?`gordura ${b.gm}; `:''}cintura, quadril, pescoço, braço e coxa por médias aproximadas para o seu IMC e sexo; gasto calórico pela fórmula de Mifflin-St Jeor. Podem errar alguns centímetros ou pontos. Meça com fita métrica e registre em Medidas para ter o valor real. O IMC não diferencia músculo de gordura e nada aqui substitui a avaliação de um profissional.</p>`:''}`}
 V.perfil=()=>{const p=P(),b=bodyNow(),lb=S.body[S.body.length-1],fb=S.body[0];
   return `<div class="head"><div><h1>${p.nome?'Olá, '+esc(p.nome):'Seu perfil'}</h1><p class="sub">Seus dados, corpo, medidas, metas e ajustes do app ficam aqui.</p></div></div>
-  <div class="secnav" role="navigation" aria-label="Seções do perfil">${[['p-dados','Meus dados'],['p-corpo','Corpo e IMC'],['p-medidas','Medidas'],['p-fotos','Fotos'],['p-metas','Metas'],['p-ajustes','Ajustes e backup']].map(([i,l])=>`<button class="chip" data-a="jump" data-t="${i}">${l}</button>`).join('')}</div>
+  <div class="secnav" role="navigation" aria-label="Seções do perfil">${[['p-conta','Conta'],['p-dados','Meus dados'],['p-corpo','Corpo e IMC'],['p-medidas','Medidas'],['p-fotos','Fotos'],['p-metas','Metas'],['p-ajustes','Ajustes e backup']].map(([i,l])=>`<button class="chip" data-a="jump" data-t="${i}">${l}</button>`).join('')}</div>
+  <section class="panel" id="p-conta"><h2 style="margin-bottom:8px">Conta</h2><div id="conta">${contaHTML()}</div></section>
   <div class="grid2"><section class="panel" id="p-dados"><h2>Meus dados</h2><p class="hint">Salva sozinho enquanto você preenche.</p><div class="form">
     <label class="full">Nome<input data-pr="nome" value="${esc(p.nome||'')}" placeholder="Como quer ser chamado"></label>
     <label>Sexo<select data-pr="sexo"><option value="">Selecione</option><option value="M"${p.sexo==='M'?' selected':''}>Masculino</option><option value="F"${p.sexo==='F'?' selected':''}>Feminino</option></select></label>
@@ -541,7 +575,7 @@ V.perfil=()=>{const p=P(),b=bodyNow(),lb=S.body[S.body.length-1],fb=S.body[0];
   <section class="panel" id="p-ajustes"><h2 style="margin-bottom:12px">Ajustes e backup</h2><p class="out" style="margin:0 0 6px">Aparência</p><div class="seg" style="margin-bottom:18px">${[['auto','Automático'],['claro','Claro'],['noturno','Noturno']].map(([k,l])=>`<button data-a="theme" data-m="${k}" class="${tm===k?'on':''}">${l}</button>`).join('')}</div>
     <p class="out" style="margin:0 0 6px">Barra e anilhas (para a calculadora)</p><div class="row" style="align-items:end"><label style="width:150px">Peso da barra (kg)<input id="set-bar" inputmode="decimal" value="${nf(S.bar)}"></label><button class="sm" data-a="plates">Abrir calculadora</button></div><p class="hint" style="margin:10px 0 6px">Anilhas que sua academia tem:</p><div class="chips" style="margin-bottom:18px">${PLATES_ALL.map(p=>`<button class="chip${S.plates.includes(p)?' on':''}" data-a="plate" data-p="${p}" aria-pressed="${S.plates.includes(p)}">${nf(p,2)} kg</button>`).join('')}</div>
     ${hcOK()?`<p class="out" style="margin:0 0 6px">Health Connect</p><p class="hint" style="margin-bottom:8px">Envia cada treino (tipo, horário e duração) para o Health Connect do Android, onde outros apps de saúde podem ver.</p><div class="row" style="margin-bottom:18px"><button class="chip${S.hc?' on':''}" data-a="hcauto" aria-pressed="${S.hc}">${S.hc?'Envio automático ligado':'Ligar envio automático'}</button><button class="sm" data-a="hcall">Enviar todos agora</button></div>`:''}
-    <p class="out">Seus dados ficam salvos ${col?'na sua conta Claude e neste navegador':AB?'neste aparelho':'neste navegador'}. Exporte um arquivo de backup de vez em quando e importe para restaurar ou levar para outro aparelho.</p>
+    <p class="out">Seus dados ficam salvos ${fbUser?'na sua conta ('+esc(fbUser.email)+') e neste aparelho':col?'na sua conta Claude e neste navegador':AB?'neste aparelho':'neste navegador'}. Exporte um arquivo de backup de vez em quando e importe para restaurar ou levar para outro aparelho.</p>
     <div class="row" style="margin:12px 0"><button class="pri" data-a="export">Exportar backup</button><button data-a="copyjson">Copiar JSON</button><label class="btn" style="display:inline-flex;color:var(--ink);font-size:15px;cursor:pointer">Importar arquivo<input type="file" id="imp-file" accept=".json,application/json" class="hide"></label></div>
     <details><summary style="cursor:pointer;color:var(--or);font-weight:600">Colar backup em texto</summary><textarea id="imp-txt" placeholder='{"workouts":[...]}' style="margin-top:8px"></textarea><button class="sm" data-a="imptxt" style="margin-top:8px">Importar texto colado</button></details>
     <p class="out small" style="margin-top:10px">Importar substitui todos os dados atuais.</p><pre id="jsonout" class="hide"></pre></section></div>`};
@@ -609,11 +643,26 @@ window.__hcDone=(ok,msg)=>toast(msg||(ok?'Enviado ao Health Connect':'Não conse
 
 /* ---------- actions ---------- */
 function commitW(w){leaveSample();const i=S.workouts.findIndex(x=>x.id===w.id);if(i>=0)S.workouts[i]=w;else S.workouts.push(w);S.workouts.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);putW(w)}
+/* ---------- progressão da ficha ----------
+   e.prog: ''  nenhuma | 'carga' sobe e.inc kg quando completar todas as reps
+         | 'reps' sobe 1 rep por treino até e.rmax; aí sobe e.inc kg e volta às reps da ficha
+   pirâmide (dentro do treino): e.dkg = kg a mais a cada série, e.dreps = reps a mais (ou a menos) a cada série
+   Cada série guarda a meta de reps (tr) para o app saber, no treino seguinte, se você completou tudo. */
+const r2=v=>Math.round(v*100)/100;
+function planEx(e){const l=lastOf(e.name),n=Math.max(1,parseInt(e.sets)||3),R=parseInt(e.reps)||0,dk=num(e.dkg),dr=parseInt(e.dreps)||0,inc=num(e.inc)||2.5,rmax=parseInt(e.rmax)||(R?R+4:0),pyr=!!(dk||dr);
+  let kg0=l?num(l.sets[0].kg):0,reps0=R,note='';
+  if(l&&e.prog){const done=l.sets.every((x,j)=>num(x.reps)>=(num(x.tr)||Math.max(1,R+j*dr))),lr=num(l.sets[0].tr)||R;
+    if(e.prog==='carga'){if(done){kg0=r2(kg0+inc);note=`+${nf(inc,2)} kg hoje: você completou todas as reps da última vez`}else note='Mesma carga: complete todas as reps para subir'}
+    else if(e.prog==='reps'){if(!done){reps0=lr;note='Mesmas reps: complete todas para subir'}else if(rmax&&lr+1>rmax){reps0=R;kg0=r2(kg0+inc);note=`Chegou a ${rmax} reps: +${nf(inc,2)} kg e volta para ${R} reps`}else{reps0=lr+1;note=`+1 rep hoje: ${reps0} reps`}}}
+  const sets=Array.from({length:n},(_,j)=>{const tr=reps0?Math.max(1,reps0+j*dr):0;let kg='';if(l)kg=e.prog||pyr?r2(kg0+j*dk):(l.sets[j]||l.sets[l.sets.length-1]).kg;return{kg,reps:tr||'',...(tr?{tr}:{}),done:false}});
+  return{name:e.name,group:e.group||groupOf(e.name),...(e.ss?{ss:1}:{}),...(note?{pnote:note}:{}),sets}}
+const progTxt=e=>[e.prog==='carga'?`↑ carga +${nf(num(e.inc)||2.5,2)} kg`:e.prog==='reps'?`↑ +1 rep até ${parseInt(e.rmax)||(parseInt(e.reps)||8)+4}, depois +${nf(num(e.inc)||2.5,2)} kg`:'',num(e.dkg)||parseInt(e.dreps)?`pirâmide ${num(e.dkg)>=0?'+':''}${nf(num(e.dkg),2)} kg e ${parseInt(e.dreps)>0?'+':''}${parseInt(e.dreps)||0} reps por série`:''].filter(Boolean).join(' · ');
+
 function startSession(pid,ed){if(session){toast('Já existe um treino em andamento');go('treinar');return}
-  if(ed){session={editId:ed.id,dur:ed.dur,t0:ed.t0,start:Date.now(),date:ed.date,name:ed.name,planId:ed.planId||null,notes:ed.notes||'',ex:ed.ex.map(e=>({name:e.name,group:e.group||groupOf(e.name),...(e.ss?{ss:1}:{}),sets:e.sets.map(s=>({kg:s.kg,reps:s.reps,t:s.t,rpe:s.rpe,done:true}))}))}}
-  else{const p=S.plans.find(x=>x.id===pid);session={start:Date.now(),date:today(),name:p?p.name:'Treino livre',planId:p?p.id:null,notes:'',ex:p?p.ex.map(e=>{const l=lastOf(e.name);const n=Math.max(1,parseInt(e.sets)||3);return{name:e.name,group:e.group||groupOf(e.name),...(e.ss?{ss:1}:{}),sets:Array.from({length:n},(_,j)=>({kg:l?(l.sets[j]||l.sets[l.sets.length-1]).kg:'',reps:parseInt(e.reps)||'',done:false}))}}):[]}}
+  if(ed){session={editId:ed.id,dur:ed.dur,t0:ed.t0,start:Date.now(),date:ed.date,name:ed.name,planId:ed.planId||null,notes:ed.notes||'',ex:ed.ex.map(e=>({name:e.name,group:e.group||groupOf(e.name),...(e.ss?{ss:1}:{}),sets:e.sets.map(s=>({kg:s.kg,reps:s.reps,t:s.t,rpe:s.rpe,tr:s.tr,done:true}))}))}}
+  else{const p=S.plans.find(x=>x.id===pid);session={start:Date.now(),date:today(),name:p?p.name:'Treino livre',planId:p?p.id:null,notes:'',ex:p?p.ex.map(planEx):[]}}
   saveSess();go('treinar')}
-function finish(){const s=session;const ex=s.ex.map(e=>({name:e.name,group:e.group,...(e.ss?{ss:1}:{}),sets:e.sets.filter(x=>num(x.reps)>0).map(x=>({kg:num(x.kg),reps:num(x.reps),...(STL[x.t]?{t:x.t}:{}),...(num(x.rpe)?{rpe:Math.min(10,num(x.rpe))}:{})}))})).filter(e=>e.sets.length);
+function finish(){const s=session;const ex=s.ex.map(e=>({name:e.name,group:e.group,...(e.ss?{ss:1}:{}),sets:e.sets.filter(x=>num(x.reps)>0).map(x=>({kg:num(x.kg),reps:num(x.reps),...(STL[x.t]?{t:x.t}:{}),...(num(x.rpe)?{rpe:Math.min(10,num(x.rpe))}:{}),...(num(x.tr)?{tr:num(x.tr)}:{})}))})).filter(e=>e.sets.length);
   if(!ex.length){toast('Preencha as repetições de pelo menos uma série');return}
   const w={id:s.editId||uid(),type:'musc',date:s.date||today(),name:(s.name||'').trim()||'Treino',planId:s.planId||null,dur:s.editId||stale(s)?Math.max(1,num(s.dur)||autoDur(s)):autoDur(s),t0:s.t0||s.start,notes:s.notes||'',ex};
   commitW(w);const pr=prsOf(w);session=null;rest=null;saveSess();restNative(null);
@@ -658,6 +707,8 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-a]
     if(a==='rmex'){if(!armed(b,'Confirmar'))return;session.ex.splice(i,1)}
     if(a==='exup'&&i>0)session.ex.splice(i-1,0,session.ex.splice(i,1)[0]);
     saveSess();render();return}
+  if(a==='fbreset'){const em=($('#fa-email')||{}).value;if(!em||!em.trim())return toast('Digite seu e-mail no campo acima');fb.reset(em.trim()).then(()=>toast('Enviamos um e-mail para criar uma senha nova')).catch(e=>toast(authMsg(e)));return}
+  if(a==='fbout'){if(!armed(b,'Confirmar saída'))return;fb.signOut().then(()=>toast('Você saiu. Os dados continuam neste aparelho'));return}
   if(a==='plates')return openPlates(0,null);
   if(a==='phopen')return photoDlg(b.dataset.id);
   if(a==='phcmp')return cmpDlg();
@@ -682,6 +733,7 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-a]
     if(a==='delplan'){if(!armed(b,'Confirmar exclusão'))return;S.plans=S.plans.filter(x=>x!==p)}
     if(a==='padd')p.ex.push({name:'',group:'Outro',sets:3,reps:10});
     if(a==='prm')p.ex.splice(k,1);
+    if(a==='pcfg'){const key=p.id+':'+k;openP.has(key)?openP.delete(key):openP.add(key)}
     if(a==='pss'){p.ex[k].ss=!p.ex[k].ss;if(!p.ex[k].ss)delete p.ex[k].ss}
     if(a==='pup'&&k>0)p.ex.splice(k-1,0,p.ex.splice(k,1)[0]);
     putCfg();render();if(a==='padd'){const ins=$$(`[data-pid="${p.id}"] [data-pe="name"]`);ins[ins.length-1]?.focus()}return}
@@ -700,9 +752,10 @@ document.addEventListener('input',ev=>{const t=ev.target;
   if(t.id==='pl-kg'){const i=dlg.dataset.i;$('#pl-out').innerHTML=plateOut(num(t.value),i===''?null:+i);return}
   if(t.id==='hq'){hf.q=t.value;$('#hlist').innerHTML=histList();return}
   if(t.id==='c-km'||t.id==='c-min')return paceOut();
-  if(t.dataset.pf||t.dataset.pe){const p=pl(t);if(t.dataset.pf)p.name=t.value;else{const x=p.ex[+t.closest('.pex').dataset.k];const k=t.dataset.pe;x[k]=k==='sets'||k==='reps'?t.value.replace(/\D/g,''):t.value;if(k==='name'&&GOF[t.value]){x.group=GOF[t.value];t.closest('.pex').querySelector('select').value=x.group}}putCfg()}
+  if(t.dataset.pf||t.dataset.pe){const p=pl(t);if(t.dataset.pf)p.name=t.value;else{const row=t.closest('[data-k]'),x=p.ex[+row.dataset.k];const k=t.dataset.pe;x[k]=k==='sets'||k==='reps'||k==='rmax'?t.value.replace(/\D/g,''):k==='dreps'?t.value.replace(/[^\d-]/g,''):t.value;if(!x[k])delete x[k];const pv=t.closest('[data-pid]').querySelector(`.pexp[data-k="${row.dataset.k}"] .fine`);if(pv)pv.textContent=pPrev(x);if(k==='name'&&GOF[t.value]){x.group=GOF[t.value];t.closest('.pex').querySelector('select').value=x.group}}putCfg()}
 });
 document.addEventListener('change',ev=>{const t=ev.target;
+  if(t.dataset.pe==='prog')return render();
   if(t.id==='ex-sel'){curEx=t.value;return render()}
   if(t.id==='bm'){bodyM=t.value;const f=$('.fig[data-c="body"]');if(f)CH.body(f);return}
   if(t.id==='set-bar'){S.bar=num(t.value)>0?num(t.value):20;t.value=nf(S.bar);return putCfg()}
@@ -715,6 +768,8 @@ document.addEventListener('change',ev=>{const t=ev.target;
 });
 function paceOut(){const o=$('#c-pace');if(!o)return;const km=num($('#c-km').value),mi=num($('#c-min').value);o.innerHTML=km&&mi?`Pace <b>${mmss(mi*60/km)}/km</b> · velocidade <b>${nf(km/(mi/60))} km/h</b>`:'Informe distância e duração para ver o pace.'}
 document.addEventListener('submit',ev=>{ev.preventDefault();const f=ev.target;
+  if(f.id==='fa'){const em=$('#fa-email').value.trim(),pw=$('#fa-pass').value,up=ev.submitter&&ev.submitter.dataset.m==='up',bs=$$('#fa button');bs.forEach(x=>x.disabled=true);
+    (up?fb.signUp(em,pw):fb.signIn(em,pw)).then(()=>toast(up?'Conta criada! Seus treinos agora ficam salvos nela':'Pronto, você entrou na sua conta')).catch(e=>{toast(authMsg(e));bs.forEach(x=>x.disabled=false)});return}
   if(f.id==='fx'){const n=$('#nx').value.trim();if(!n)return;session.ex.push({name:n,group:$('#ng').value||groupOf(n),sets:[{kg:(lastOf(n)?.sets[0]?.kg)??'',reps:'',done:false}]});saveSess();render();const xs=$$('.ex');xs[xs.length-1]?.scrollIntoView({block:'center'});return}
   if(f.id==='fc'){const old=editC&&S.workouts.find(w=>w.id===editC);const mod=$('#c-mod').value;commitW({id:old?old.id:uid(),type:'cardio',date:$('#c-date').value||today(),name:mod,mod,km:num($('#c-km').value),min:num($('#c-min').value),fc:num($('#c-fc').value),notes:$('#c-notes').value.trim(),ex:[]});editC=null;toast(old?'Cardio atualizado':'Cardio salvo');return render()}
   if(f.id==='fh'){const old=editH&&S.workouts.find(w=>w.id===editH);const fmt=$('#h-fmt').value;commitW({id:old?old.id:uid(),type:'hiit',date:$('#h-date').value||today(),name:$('#h-name').value.trim()||fmt,fmt,rounds:num($('#h-rounds').value),min:num($('#h-min').value),rpe:Math.min(10,num($('#h-rpe').value)),notes:$('#h-notes').value.trim(),ex:[]});editH=null;toast(old?'HIIT atualizado':'HIIT salvo');return render()}
