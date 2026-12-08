@@ -294,6 +294,14 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> applyColors(dark));
         }
 
+        /** "Entrar com Google": abre o seletor de contas e devolve o ID token para a página. */
+        @JavascriptInterface
+        public void googleSignIn(String webClientId) {
+            runOnUiThread(() -> GoogleLogin.start(MainActivity.this, webClientId, (ok, value) ->
+                    web.evaluateJavascript("window.__googleDone&&window.__googleDone(" + ok + ","
+                            + JSONObject.quote(value) + ")", null)));
+        }
+
         @JavascriptInterface
         public boolean healthAvailable() {
             return Health.available(getApplicationContext());
