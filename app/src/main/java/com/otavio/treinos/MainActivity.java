@@ -29,9 +29,12 @@ import android.widget.Toast;
 
 import org.json.JSONObject;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 
@@ -55,6 +58,9 @@ public class MainActivity extends Activity {
     private static final int REQ_SAVE = 2;    // salvar arquivo (Exportar backup)
     private static final int REQ_HEALTH = 3;  // permissão do Health Connect
     private static final int REQ_NOTIF = 4;   // permissão de notificação
+    private static final int REQ_HEALTH_READ = 5; // ler dados do Samsung Health via Health Connect
+    /** Único endereço que a página pode chamar pela ponte da IA (Meta Model API). */
+    private static final String AI_URL = "https://api.meta.ai/v1/chat/completions";
 
     private static final int ORANGE = Color.parseColor("#B93C0A");    // cabeçalho no tema claro
     private static final int PLATE_DARK = Color.parseColor("#1A0B03"); // cabeçalho no noturno
@@ -65,6 +71,7 @@ public class MainActivity extends Activity {
     private LinearLayout root;
     private ValueCallback<Uri[]> pickCallback;
     private String pendingSave, pendingHealth;
+    private int pendingReadDays;
 
     @Override
     @SuppressWarnings("deprecation") // caminho para Android 8 a 10
@@ -322,6 +329,63 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** Lê do Health Connect o que o Samsung Health (e outros apps) gravaram. Pede permissão na 1ª vez. */
+        @JavascriptInterface
+        public void healthRead(String days) {
+            int d;
+            try { d = Math.max(1, Math.min(60, Integer.parseInt(days))); } catch (NumberFormatException e) { d = 14; }
+            final int n = d;
+            runOnUiThread(() -> {
+                if (!Health.available(MainActivity.this)) {
+                    readDone(false, "O Health Connect precisa do Android 14 ou mais novo");
+                } else if (Health.readGranted(MainActivity.this)) {
+                    Health.read(getApplicationContext(), n, MainActivity.this::readDone);
+                } else {
+                    pendingReadDays = n;
+                    requestPermissions(Health.READ_PERMS, REQ_HEALTH_READ);
+                }
+            });
+        }
+
+        /**
+         * Envia uma conversa para o Muse (Meta Model API) e devolve a resposta à página.
+         * O endereço é fixo aqui no Android; a chave vem da página (guardada só no aparelho).
+         */
+        @JavascriptInterface
+        public void aiRequest(String id, String key, String body) {
+            new Thread(() -> {
+                boolean ok = false;
+                String out;
+                try {
+                    HttpURLConnection c = (HttpURLConnection) new URL(AI_URL).openConnection();
+                    c.setRequestMethod("POST");
+                    c.setConnectTimeout(20000);
+                    c.setReadTimeout(180000);
+                    c.setDoOutput(true);
+                    c.setRequestProperty("Authorization", "Bearer " + key);
+                    c.setRequestProperty("Content-Type", "application/json");
+                    try (OutputStream o = c.getOutputStream()) { o.write(body.getBytes(StandardCharsets.UTF_8)); }
+                    int code = c.getResponseCode();
+                    InputStream in = code < 400 ? c.getInputStream() : c.getErrorStream();
+                    ByteArrayOutputStream buf = new ByteArrayOutputStream();
+                    if (in != null) {
+                        byte[] b = new byte[8192];
+                        for (int r; (r = in.read(b)) > 0; ) buf.write(b, 0, r);
+                        in.close();
+                    }
+                    out = buf.toString("UTF-8");
+                    ok = code < 400;
+                    if (!ok) out = "HTTP " + code + " " + out;
+                } catch (Exception e) {
+                    out = e.getClass().getSimpleName() + ": " + e.getMessage();
+                }
+                final boolean k = ok;
+                final String r = out;
+                runOnUiThread(() -> web.evaluateJavascript("window.__aiDone&&window.__aiDone(" + JSONObject.quote(id)
+                        + "," + k + "," + JSONObject.quote(r) + ")", null));
+            }).start();
+        }
+
         @JavascriptInterface
         public void healthDelete(String id) {
             runOnUiThread(() -> {
@@ -346,6 +410,10 @@ public class MainActivity extends Activity {
         web.evaluateJavascript("window.__saveDone&&window.__saveDone(" + ok + ")", null);
     }
 
+    private void readDone(boolean ok, String data) {
+        runOnUiThread(() -> web.evaluateJavascript("window.__hcRead&&window.__hcRead(" + ok + "," + JSONObject.quote(data) + ")", null));
+    }
+
     private void healthDone(boolean ok, String msg) {
         web.evaluateJavascript("window.__hcDone&&window.__hcDone(" + ok + "," + JSONObject.quote(msg) + ")", null);
     }
@@ -358,6 +426,9 @@ public class MainActivity extends Activity {
             pendingHealth = null;
             if (json != null && Health.granted(this)) Health.write(this, json, this::healthDone);
             else healthDone(false, "Sem permissão do Health Connect");
+        } else if (requestCode == REQ_HEALTH_READ) {
+            // Lê o que tiver permissão; o que foi negado volta como erro só naquela parte
+            Health.read(getApplicationContext(), pendingReadDays > 0 ? pendingReadDays : 14, this::readDone);
         }
     }
 

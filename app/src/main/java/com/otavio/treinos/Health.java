@@ -12,13 +12,30 @@ import android.health.connect.datatypes.ExerciseSessionRecord;
 import android.health.connect.datatypes.ExerciseSessionType;
 import android.health.connect.datatypes.Metadata;
 import android.health.connect.datatypes.Record;
+import android.health.connect.AggregateRecordsGroupedByPeriodResponse;
+import android.health.connect.AggregateRecordsRequest;
+import android.health.connect.LocalTimeRangeFilter;
+import android.health.connect.ReadRecordsRequestUsingFilters;
+import android.health.connect.ReadRecordsResponse;
+import android.health.connect.TimeInstantRangeFilter;
+import android.health.connect.datatypes.HeartRateRecord;
+import android.health.connect.datatypes.SleepSessionRecord;
+import android.health.connect.datatypes.StepsRecord;
+import android.health.connect.datatypes.WeightRecord;
 import android.os.Build;
 import android.os.OutcomeReceiver;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.Period;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -35,6 +52,10 @@ final class Health {
     private Health() { }
 
     static final String PERM = "android.permission.health.WRITE_EXERCISE";
+    /** Leitura dos dados que o Samsung Health (e outros apps) gravam no Health Connect */
+    static final String[] READ_PERMS = {
+            HealthPermissions.READ_STEPS, HealthPermissions.READ_SLEEP, HealthPermissions.READ_WEIGHT,
+            HealthPermissions.READ_HEART_RATE, HealthPermissions.READ_EXERCISE};
 
     interface Done { void done(boolean ok, String msg); }
 
@@ -109,5 +130,104 @@ final class Health {
                     @Override public void onResult(Void r) { }
                     @Override public void onError(HealthConnectException e) { }
                 });
+    }
+
+    static boolean readGranted(Context c) {
+        for (String p : READ_PERMS) if (c.checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) return false;
+        return true;
+    }
+
+    /** Espera uma chamada assíncrona do Health Connect (roda numa thread de fundo). */
+    private static <T> T await(Consumer<OutcomeReceiver<T, HealthConnectException>> call) throws Exception {
+        CompletableFuture<T> f = new CompletableFuture<>();
+        call.accept(new OutcomeReceiver<T, HealthConnectException>() {
+            @Override public void onResult(T r) { f.complete(r); }
+            @Override public void onError(HealthConnectException e) { f.completeExceptionally(e); }
+        });
+        return f.get(30, TimeUnit.SECONDS);
+    }
+
+    /**
+     * Lê os últimos "days" dias: passos e frequência cardíaca por dia, noites de sono,
+     * pesagens e exercícios gravados por outros apps (Samsung Health, relógio...).
+     * Cada parte é lida separada: se uma permissão foi negada, as outras continuam.
+     */
+    static void read(Context c, int days, Done cb) {
+        new Thread(() -> {
+            HealthConnectManager m = c.getSystemService(HealthConnectManager.class);
+            JSONObject out = new JSONObject();
+            LocalDateTime from = LocalDate.now().minusDays(days - 1).atStartOfDay(), to = LocalDateTime.now();
+            Instant i0 = Instant.now().minus(Duration.ofDays(days)), i1 = Instant.now();
+            LocalTimeRangeFilter local = new LocalTimeRangeFilter.Builder().setStartTime(from).setEndTime(to).build();
+            TimeInstantRangeFilter inst = new TimeInstantRangeFilter.Builder().setStartTime(i0).setEndTime(i1).build();
+            try {
+                try {
+                    AggregateRecordsRequest<Long> rq = new AggregateRecordsRequest.Builder<Long>(local)
+                            .addAggregationType(StepsRecord.STEPS_COUNT_TOTAL).build();
+                    java.util.List<AggregateRecordsGroupedByPeriodResponse<Long>> g =
+                            await(r -> m.aggregateGroupByPeriod(rq, Period.ofDays(1), Runnable::run, r));
+                    JSONArray a = new JSONArray();
+                    for (AggregateRecordsGroupedByPeriodResponse<Long> d : g) {
+                        Long v = d.get(StepsRecord.STEPS_COUNT_TOTAL);
+                        if (v != null) a.put(new JSONObject().put("dia", d.getStartTime().toLocalDate().toString()).put("passos", v));
+                    }
+                    out.put("passos", a);
+                } catch (Exception e) { out.put("passos_erro", e.getClass().getSimpleName()); }
+                try {
+                    AggregateRecordsRequest<Long> rq = new AggregateRecordsRequest.Builder<Long>(local)
+                            .addAggregationType(HeartRateRecord.BPM_MIN).addAggregationType(HeartRateRecord.BPM_AVG)
+                            .addAggregationType(HeartRateRecord.BPM_MAX).build();
+                    java.util.List<AggregateRecordsGroupedByPeriodResponse<Long>> g =
+                            await(r -> m.aggregateGroupByPeriod(rq, Period.ofDays(1), Runnable::run, r));
+                    JSONArray a = new JSONArray();
+                    for (AggregateRecordsGroupedByPeriodResponse<Long> d : g) {
+                        Long avg = d.get(HeartRateRecord.BPM_AVG);
+                        if (avg != null) a.put(new JSONObject().put("dia", d.getStartTime().toLocalDate().toString())
+                                .put("min", d.get(HeartRateRecord.BPM_MIN)).put("media", avg).put("max", d.get(HeartRateRecord.BPM_MAX)));
+                    }
+                    out.put("fc", a);
+                } catch (Exception e) { out.put("fc_erro", e.getClass().getSimpleName()); }
+                try {
+                    ReadRecordsRequestUsingFilters<SleepSessionRecord> rq = new ReadRecordsRequestUsingFilters.Builder<>(SleepSessionRecord.class)
+                            .setTimeRangeFilter(inst).build();
+                    ReadRecordsResponse<SleepSessionRecord> res = await(r -> m.readRecords(rq, Runnable::run, r));
+                    JSONArray a = new JSONArray();
+                    for (SleepSessionRecord x : res.getRecords())
+                        a.put(new JSONObject().put("inicio", x.getStartTime().toString()).put("fim", x.getEndTime().toString())
+                                .put("horas", Math.round(Duration.between(x.getStartTime(), x.getEndTime()).toMinutes() / 6.0) / 10.0));
+                    out.put("sono", a);
+                } catch (Exception e) { out.put("sono_erro", e.getClass().getSimpleName()); }
+                try {
+                    TimeInstantRangeFilter longer = new TimeInstantRangeFilter.Builder()
+                            .setStartTime(Instant.now().minus(Duration.ofDays(90))).setEndTime(i1).build();
+                    ReadRecordsRequestUsingFilters<WeightRecord> rq = new ReadRecordsRequestUsingFilters.Builder<>(WeightRecord.class)
+                            .setTimeRangeFilter(longer).build();
+                    ReadRecordsResponse<WeightRecord> res = await(r -> m.readRecords(rq, Runnable::run, r));
+                    JSONArray a = new JSONArray();
+                    for (WeightRecord x : res.getRecords())
+                        a.put(new JSONObject().put("quando", x.getTime().toString()).put("kg", Math.round(x.getWeight().getInGrams() / 100.0) / 10.0));
+                    out.put("peso", a);
+                } catch (Exception e) { out.put("peso_erro", e.getClass().getSimpleName()); }
+                try {
+                    ReadRecordsRequestUsingFilters<ExerciseSessionRecord> rq = new ReadRecordsRequestUsingFilters.Builder<>(ExerciseSessionRecord.class)
+                            .setTimeRangeFilter(inst).build();
+                    ReadRecordsResponse<ExerciseSessionRecord> res = await(r -> m.readRecords(rq, Runnable::run, r));
+                    JSONArray a = new JSONArray();
+                    for (ExerciseSessionRecord x : res.getRecords()) {
+                        String app = x.getMetadata().getDataOrigin().getPackageName();
+                        if (c.getPackageName().equals(app)) continue; // os do próprio Treinos o app já conhece
+                        a.put(new JSONObject().put("inicio", x.getStartTime().toString())
+                                .put("min", Duration.between(x.getStartTime(), x.getEndTime()).toMinutes())
+                                .put("tipo", x.getExerciseType()).put("titulo", x.getTitle() == null ? "" : x.getTitle().toString())
+                                .put("app", app));
+                    }
+                    out.put("exercicios", a);
+                } catch (Exception e) { out.put("exercicios_erro", e.getClass().getSimpleName()); }
+                out.put("lido_em", Instant.now().toString()).put("dias", days);
+                cb.done(true, out.toString());
+            } catch (Exception e) {
+                cb.done(false, "Não consegui ler o Health Connect: " + e.getMessage());
+            }
+        }).start();
     }
 }
