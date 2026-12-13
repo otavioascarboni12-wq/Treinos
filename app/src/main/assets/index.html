@@ -254,6 +254,19 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .gear{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;color:#fff;margin-right:-8px}
 .gear svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .gear.on{background:rgba(255,255,255,.18)}
+.chat{display:grid;gap:10px;margin-bottom:12px}
+.msg{padding:10px 14px;border-radius:16px;max-width:92%;font-size:15px;line-height:1.45}
+.msg p{margin:0 0 6px}.msg p:last-child{margin:0}
+.msg ul{margin:4px 0 6px;padding-left:18px}
+.msg.user{justify-self:end;background:var(--or);color:var(--onor);border-bottom-right-radius:4px;white-space:pre-wrap}
+.msg.assistant{justify-self:start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:4px}
+.msg.erro{justify-self:start;background:#fdecea;color:#b42318;border:1px solid #f5c2bd}
+.typing{color:var(--mut)}
+.aiplan{margin-top:8px;padding:10px 12px;border:1px solid color-mix(in srgb,var(--or) 40%,transparent);border-radius:12px;background:var(--bg)}
+.aiplan ul{padding-left:18px;margin:6px 0 10px}
+.aibar{position:sticky;bottom:calc(84px + env(safe-area-inset-bottom,0px));display:flex;gap:8px;align-items:flex-end;background:var(--bg);padding:8px 0}
+.aibar textarea{min-height:46px;max-height:140px;flex:1}
+@media(min-width:760px){.aibar{bottom:96px}}
 .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:14px}
 .pthumb{display:block;padding:0;min-height:0;border-radius:12px;overflow:hidden;position:relative;aspect-ratio:3/4;background:var(--line);border:0}
 .pthumb img,.cmp img{width:100%;height:100%;object-fit:cover;display:block}
@@ -485,7 +498,7 @@ V.painel=()=>{if(!S.workouts.length)return welcome();const now=new Date(),w0=wkS
   const rl=Object.entries(recs).sort((a,b)=>a[1].date<b[1].date?1:-1).slice(0,6),d14=ymd(addD(now,-13));
   return `${sampleNote()}<div class="head"><div><h1>${tw.length} treino${tw.length===1?'':'s'} nesta semana</h1><p class="sub">${sent}</p></div>${session?`<button class="pri" data-a="go" data-v="treinar">Voltar ao treino em andamento</button>`:np?`<button class="pri" data-a="start" data-id="${esc(np.id)}">Começar ${esc(np.name)}</button>`:''}</div>
   <div class="stats"><div class="stat"><div class="num">${m30.length}</div><span>treinos em 30 dias</span></div><div class="stat"><div class="num">${tons(vt).replace(/ (t|kg)$/,'<small>$1</small>')}</div><span>volume na semana${ch==null?'':` <b class="${ch>=0?'up':''}">${ch>=0?'+':''}${nf(ch,0)}%</b>`}</span></div><div class="stat"><div class="num">${stk}<small>sem.</small></div><span>seguidas treinando</span></div><div class="stat"><div class="num">${new Set(p30.map(p=>p.name)).size}</div><span>exercícios com recorde em 30 dias</span></div></div>
-  <section class="panel"><div class="ph"><h2>Dias treinados</h2><div class="legend"><span><i class="hm" style="background:var(--or)"></i>Musculação</span><span><i style="background:color-mix(in srgb,var(--or) 45%,var(--card))"></i>Cardio</span><span><i style="background:var(--ink)"></i>HIIT</span></div></div><div class="fig" data-c="heat" style="height:190px"></div></section>
+  ${coachCard()}${hcCard()}<section class="panel"><div class="ph"><h2>Dias treinados</h2><div class="legend"><span><i class="hm" style="background:var(--or)"></i>Musculação</span><span><i style="background:color-mix(in srgb,var(--or) 45%,var(--card))"></i>Cardio</span><span><i style="background:var(--ink)"></i>HIIT</span></div></div><div class="fig" data-c="heat" style="height:190px"></div></section>
   <div class="grid2"><section class="panel"><div class="ph"><h2>Volume semanal</h2><span class="muted small">kg levantados (séries × reps × carga)</span></div><div class="fig" data-c="vol"></div></section>
   <section class="panel"><div class="ph"><h2>Grupos musculares</h2><span class="muted small">séries nos últimos 30 dias</span></div>${ge.length?`<div class="bars">${ge.map(([g,n])=>`<div class="bar"><span style="background:none;height:auto">${esc(g)}</span><span><i style="width:${n/gmax*100}%"></i></span><b>${n}</b></div>`).join('')}</div>`:'<p class="empty">Sem séries registradas nos últimos 30 dias.</p>'}</section></div>
   <div class="grid2"><section class="panel"><div class="ph"><h2>Metas</h2><button class="sm ghost" data-a="gogoal">Editar metas</button></div>${S.goals.length?`<div>${S.goals.map(g=>{const s=goalState(g),p=Math.max(0,Math.min(1,s.p||0));return `<div class="goal"><div><span>${esc(s.label)}</span><b>${p>=1?'<span class="done-tag">Meta batida · </span>':''}${esc(s.val)}</b></div><div class="meter"><i style="width:${p*100}%"></i></div></div>`}).join('')}</div>`:'<p class="empty">Nenhuma meta definida ainda.</p>'}</section>
@@ -546,7 +559,7 @@ function pexPanel(e,k){return `<div class="pexp" data-k="${k}"><label>Progressã
 /* menu ⋯ de cada exercício da ficha */
 function planMenu(pid,k){const p=S.plans.find(x=>x.id===pid),e=p&&p.ex[k];if(!e)return;const last=k===p.ex.length-1;
   openDlg(`<div data-pid="${esc(pid)}"><div data-k="${k}">${dlgHead(esc(e.name||'Exercício'))}<label style="margin-bottom:12px">Grupo muscular<select data-pe="group">${opts(GROUPS,e.group||'Outro')}</select></label>${pexPanel(e,k)}<div class="menu">${last?'':`<button data-a="pss">${e.ss?'⛓ Desfazer supersérie com o próximo':'⛓ Fazer supersérie com o próximo'}</button>`}${k?'<button data-a="pup">↑ Mover para cima</button>':''}<button data-a="prm" style="color:#b42318">× Remover exercício</button></div><button class="pri big" data-a="dlgdone">Pronto</button></div></div>`)}
-V.planos=()=>`<button class="ghost back" data-a="go" data-v="treinar">← Voltar para Treinar</button><div class="head"><div><h1>Minhas fichas</h1><p class="sub">Cada ficha é uma lista de exercícios com séries e repetições. Em <b>Treinar</b> você escolhe a ficha e registra as cargas. Tudo aqui salva sozinho.</p></div><button class="pri" data-a="addplan">+ Nova ficha</button></div>
+V.planos=()=>`<button class="ghost back" data-a="go" data-v="treinar">← Voltar para Treinar</button><div class="head"><div><h1>Minhas fichas</h1><p class="sub">Cada ficha é uma lista de exercícios com séries e repetições. Em <b>Treinar</b> você escolhe a ficha e registra as cargas. Tudo aqui salva sozinho.</p></div><div class="acts"><button class="pri" data-a="addplan">+ Nova ficha</button><button data-a="aiq" data-i="1">Pedir ao Muse</button></div></div>
   <div class="grid2">${S.plans.map(p=>`<section class="panel" data-pid="${esc(p.id)}"><div class="row" style="margin-bottom:12px"><label style="flex:1;min-width:160px">Nome da ficha<input data-pf="name" value="${esc(p.name)}" placeholder="Ex.: A · Peito e tríceps" style="font-weight:700"></label><button class="sm ghost" data-a="delplan">Excluir ficha</button></div>
     <div class="pexh"><span>Exercício</span><span>Séries × reps</span><span></span></div>${p.ex.map((e,k)=>`<div class="pex2" data-k="${k}"><input list="exlist" data-pe="name" value="${esc(e.name)}" aria-label="Exercício" placeholder="Nome do exercício"><div class="sr"><input inputmode="numeric" data-pe="sets" value="${esc(e.sets)}" aria-label="Séries" placeholder="3"><span>×</span><input inputmode="numeric" data-pe="reps" value="${esc(e.reps)}" aria-label="Repetições" placeholder="10"></div><button class="ghost dots" data-a="pcfg" aria-label="Opções do exercício">⋯</button></div>${progTxt(e)||e.ss?`<div class="pexs">${[e.ss&&k<p.ex.length-1?'⛓ supersérie com o próximo':'',progTxt(e)].filter(Boolean).map(esc).join(' · ')}</div>`:''}`).join('')}
     <div class="row" style="margin-top:10px;justify-content:space-between"><button class="sm" data-a="padd">+ Exercício</button><button class="sm pri" data-a="start" data-id="${esc(p.id)}">Iniciar esta ficha</button></div></section>`).join('')||'<section class="panel"><p class="empty">Você ainda não tem fichas.</p><button class="pri big" data-a="addplan" style="margin-top:0">Criar minha primeira ficha</button></section>'}</div>`;
@@ -616,7 +629,12 @@ V.config=()=>`<div class="head"><div><h1>Configurações</h1><p class="sub">Cont
     <label>Descanso entre séries<select id="cfg-rest">${[45,60,90,120,180].map(v=>`<option value="${v}"${v===S.rest?' selected':''}>${v<60?v+' s':mmss(v)+' min'}</option>`).join('')}</select></label>
     <label class="switch"><input type="checkbox" id="cfg-rpe"${S.rpe?' checked':''}>Mostrar coluna de esforço (RPE) nas séries</label>
     <details class="more"><summary>Barra e anilhas da academia</summary><div class="row" style="align-items:end"><label style="width:150px">Peso da barra (kg)<input id="set-bar" inputmode="decimal" value="${nf(S.bar)}"></label><button class="sm" data-a="plates">Abrir calculadora</button></div><p class="hint" style="margin:10px 0 6px">Anilhas que sua academia tem:</p><div class="chips">${PLATES_ALL.map(p=>`<button class="chip${S.plates.includes(p)?' on':''}" data-a="plate" data-p="${p}" aria-pressed="${S.plates.includes(p)}">${nf(p,2)} kg</button>`).join('')}</div></details></section>
-  ${hcOK()?`<section class="panel cfg"><h2>Health Connect</h2><p class="hint" style="margin-bottom:8px">Envia cada treino (tipo, horário e duração) para o Health Connect, onde o Samsung Health e outros apps podem ver.</p><div class="row"><button class="chip${S.hc?' on':''}" data-a="hcauto" aria-pressed="${S.hc}">${S.hc?'Envio automático ligado':'Ligar envio automático'}</button><button class="sm" data-a="hcall">Enviar todos agora</button></div></section>`:''}
+  ${hcOK()?`<section class="panel cfg"><h2>Health Connect</h2><p class="hint" style="margin-bottom:8px">Envia cada treino (tipo, horário e duração) para o Health Connect, onde o Samsung Health e outros apps podem ver.</p><div class="row"><button class="chip${S.hc?' on':''}" data-a="hcauto" aria-pressed="${S.hc}">${S.hc?'Envio automático ligado':'Ligar envio automático'}</button><button class="sm" data-a="hcall">Enviar todos agora</button></div><p class="hint" style="margin:14px 0 8px">O app também pode <b>ler</b> passos, sono, peso, frequência cardíaca e exercícios que o Samsung Health grava no Health Connect. Eles aparecem no Início e ajudam o Treinador Muse.</p><button class="sm" data-a="hcread">${HC?'Atualizar dados do Samsung Health':'Ler dados do Samsung Health'}</button></section>`:''}
+  <section class="panel cfg" id="c-ia"><h2>Treinador Muse (IA da Meta)</h2><p class="hint" style="margin-bottom:10px">Crie uma conta em <b>dev.meta.ai</b>, gere uma chave da Meta Model API e cole aqui. A chave e a conversa ficam só neste celular (fora do backup e da nuvem). O uso é cobrado pela Meta.</p>
+    <label>Chave da API<input id="ai-key" type="password" autocomplete="off" value="${esc(AI.key)}" placeholder="Cole sua chave"></label>
+    <label class="switch"><input type="checkbox" id="ai-saude"${AI.saude?' checked':''}>Enviar também os dados do Samsung Health ao Muse</label>
+    <details class="more"><summary>Avançado</summary><label>Modelo<input id="ai-model" value="${esc(AI.model)}" placeholder="muse-spark-1.3"></label></details>
+    <div class="row"><button class="sm" data-a="aitest">Testar conexão</button>${CHAT.length?'<button class="sm ghost" data-a="aiclear">Apagar conversa</button>':''}</div></section>
   <section class="panel cfg" id="c-backup"><h2>Backup</h2><p class="out" style="margin-top:0">Seus dados ficam salvos ${fbUser?'na sua conta ('+esc(fbUser.email)+') e neste aparelho':col?'na sua conta Claude e neste navegador':AB?'neste aparelho':'neste navegador'}. O arquivo de backup leva também as fotos.</p>
     <div class="row" style="margin:12px 0"><button class="pri" data-a="export">Exportar backup</button><label class="btn" style="display:inline-flex;color:var(--ink);font-size:15px;cursor:pointer">Importar arquivo<input type="file" id="imp-file" accept=".json,application/json" class="hide"></label></div>
     <details class="more"><summary>Outras opções</summary><button class="sm" data-a="copyjson" style="margin-bottom:8px">Copiar JSON</button><textarea id="imp-txt" placeholder='Cole aqui um backup em texto: {"workouts":[...]}'></textarea><button class="sm" data-a="imptxt" style="margin-top:8px">Importar texto colado</button></details>
@@ -626,8 +644,8 @@ V.config=()=>`<div class="head"><div><h1>Configurações</h1><p class="sub">Cont
 const VIEWS=Object.keys(V);let view='painel';
 function render(){$('#gear').classList.toggle('on',view==='config');$$('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===view||(view==='planos'&&a.dataset.v==='treinar')||(view==='painel'&&a.dataset.v==='painel')));navLive();
   const ex=new Set(GOF?Object.keys(GOF):[]);for(const w of S.workouts)for(const e of w.ex)ex.add(e.name);$('#exlist').innerHTML=[...ex].sort().map(n=>`<option value="${esc(n)}">`).join('');
-  $('#main').innerHTML=V[view]();bindFigs();paceOut();tick();loadThumbs($('#main'))}
-function route(){if(dlg.open&&!dlg.dataset.keep)dlg.close();delete dlg.dataset.keep;const h=location.hash.slice(1);view=VIEWS.includes(h)?h:(session?'treinar':'painel');render();window.scrollTo(0,0)}
+  $('#main').innerHTML=V[view]();bindFigs();paceOut();tick();loadThumbs($('#main'));if(view==='coach'&&CHAT.length)setTimeout(()=>{const m=$$('#chat .msg');m[m.length-1]?.scrollIntoView({block:'start'})},30)}
+function route(){if(dlg.open&&!dlg.dataset.keep)dlg.close();delete dlg.dataset.keep;const h=location.hash.slice(1);view=V[h]?h:(session?'treinar':'painel');render();window.scrollTo(0,0)}
 function go(v){if(location.hash.slice(1)===v)route();else location.hash=v}
 addEventListener('hashchange',route);
 
@@ -688,6 +706,66 @@ window.__hcDone=(ok,msg)=>toast(msg||(ok?'Enviado ao Health Connect':'Não conse
 function exMenu(i){const e=session&&session.ex[i];if(!e)return;const last=i===session.ex.length-1;
   openDlg(`${dlgHead(esc(e.name))}<div class="menu"><button data-a="xplates" data-i="${i}">🏋️ Anilhas e aquecimento</button>${last?'':`<button data-a="xss" data-i="${i}">${e.ss?'⛓ Desfazer supersérie com o próximo':'⛓ Fazer supersérie com o próximo'}</button>`}${i?`<button data-a="xup" data-i="${i}">↑ Mover para cima</button>`:''}<button data-a="xrm" data-i="${i}" style="color:#b42318">× Remover exercício</button></div>`)}
 
+/* ---------- Samsung Health: leitura via Health Connect (fica só no aparelho) ---------- */
+const HCK='treinos.hc';
+let HC=lsGet(HCK);
+function hcRead(silent){if(!AB||typeof AB.healthRead!=='function'){if(!silent)toast('Disponível só no app, no Android 14 ou mais novo');return}
+  window.__hcRead=(ok,data)=>{if(ok){try{HC={at:Date.now(),d:JSON.parse(data)};lsSet(HCK,HC);if(!silent)toast('Dados do Samsung Health atualizados');if(['painel','coach','config'].includes(view))render()}catch(e){console.warn(e)}}else if(!silent)toast(data)};
+  call('healthRead','14')}
+function hcSummary(days=7){if(!HC||!HC.d)return null;const d=HC.d,lim=ymd(addD(new Date(),-(days-1))),avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+  const fc=arr(d.fc).filter(x=>x.dia>=lim),pz=arr(d.peso).slice(-1)[0];
+  return{passos:avg(arr(d.passos).filter(x=>x.dia>=lim).map(x=>num(x.passos))),sono:avg(arr(d.sono).filter(x=>String(x.fim).slice(0,10)>=lim).map(x=>num(x.horas))),fcMin:avg(fc.map(x=>num(x.min)).filter(Boolean)),peso:pz?num(pz.kg):null,exercicios:arr(d.exercicios).filter(x=>String(x.inicio).slice(0,10)>=lim),at:HC.at}}
+function hcCard(){const h=hcSummary();if(!h)return '';
+  const t=[h.passos!=null&&`<div class="stat"><div class="num">${nf(h.passos,0)}</div><span>passos por dia</span></div>`,h.sono!=null&&`<div class="stat"><div class="num">${nf(h.sono,1)}<small>h</small></div><span>sono por noite</span></div>`,h.fcMin!=null&&`<div class="stat"><div class="num">${nf(h.fcMin,0)}<small>bpm</small></div><span>frequência mínima</span></div>`,h.exercicios.length&&`<div class="stat"><div class="num">${h.exercicios.length}</div><span>exercícios em outros apps</span></div>`].filter(Boolean).join('');
+  return `<section class="panel"><div class="ph"><h2>Samsung Health</h2><button class="sm ghost" data-a="hcread">Atualizar</button></div><p class="muted small" style="margin:-6px 0 12px">Últimos 7 dias, pelo Health Connect · lido em ${new Date(h.at).toLocaleString('pt-BR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</p>${t?`<div class="stats" style="margin:0">${t}</div>`:'<p class="empty">Sem dados nos últimos 7 dias.</p>'}</section>`}
+
+/* ---------- Treinador Muse (IA da Meta, pela Meta Model API) ----------
+   A chave e a conversa ficam só neste aparelho (fora do backup e da conta). */
+const AIK='treinos.ia',CHK='treinos.chat';
+let AI=Object.assign({key:'',model:'muse-spark-1.3',saude:true},lsGet(AIK)||{});
+let CHAT=arr(lsGet(CHK)),aiBusy=false;
+const aiSave=()=>lsSet(AIK,AI),chatSave=()=>lsSet(CHK,CHAT.slice(-60));
+const aiReqs={};
+window.__aiDone=(id,ok,text)=>{const r=aiReqs[id];if(!r)return;delete aiReqs[id];ok?r.ok(text):r.no(text)};
+/* No APK o pedido sai pelo Android (endereço fixo da Meta); no navegador, direto */
+function aiPost(body){if(AB&&typeof AB.aiRequest==='function'){const id=uid();return new Promise((ok,no)=>{aiReqs[id]={ok,no};call('aiRequest',id,AI.key,JSON.stringify(body))}).then(t=>JSON.parse(t))}
+  return fetch('https://api.meta.ai/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+AI.key},body:JSON.stringify(body)}).then(async r=>{const t=await r.text();if(!r.ok)throw 'HTTP '+r.status+' '+t;return JSON.parse(t)})}
+function aiErr(e){const s=String(e&&e.message||e);if(/HTTP 40[13]/.test(s))return 'A Meta recusou a chave. Confira em Configurações > Treinador Muse.';if(/HTTP 429/.test(s))return 'Limite de uso da Meta atingido. Tente daqui a pouco.';if(/HTTP [45]/.test(s))return 'A Meta não respondeu bem: '+s.slice(0,180);if(/UnknownHost|Failed to fetch|timeout|Connect/i.test(s))return 'Sem conexão com a Meta. Confira a internet.';return 'Erro: '+s.slice(0,180)}
+const AI_SYS=`Você é o Treinador Muse, dentro do app pessoal de treinos do usuário. Responda sempre em português do Brasil, de forma direta e prática, com frases curtas e listas quando ajudar. Use os dados abaixo (treinos, fichas, medidas e, se houver, dados do Samsung Health vindos do Health Connect) para personalizar. Não invente números que não estão nos dados; se faltar informação, diga o que falta. Você não é médico: em caso de dor, lesão, doença ou sintomas, recomende procurar um profissional. Quando o usuário pedir para montar, criar ou ajustar uma ficha, chame a ferramenta criar_ficha (uma chamada por ficha), com nomes de exercícios simples em português, séries e repetições; o usuário vai revisar e salvar no app. Depois explique a ficha em poucas linhas.`;
+const AI_TOOLS=[{type:'function',function:{name:'criar_ficha',description:'Propõe uma ficha de treino para o usuário revisar e salvar no app.',parameters:{type:'object',properties:{nome:{type:'string',description:'Nome curto, ex.: A · Peito e tríceps'},exercicios:{type:'array',items:{type:'object',properties:{nome:{type:'string'},grupo:{type:'string',enum:GROUPS},series:{type:'integer'},reps:{type:'integer'},progressao:{type:'string',enum:['nenhuma','carga','reps'],description:'carga: sobe o peso quando completar todas as reps; reps: sobe 1 rep por treino até o máximo, depois a carga'},incremento_kg:{type:'number'}},required:['nome','series','reps']}}},required:['nome','exercicios']}}}];
+const AI_QUICK=[['📊 Analisar minha semana','Analise minha última semana de treinos e, se houver, meus dados do Samsung Health (passos, sono e frequência cardíaca). Diga o que foi bem, o que melhorar e o que fazer na próxima semana. Seja objetivo.'],['🏋️ Montar uma ficha','__ficha'],['😴 Sono e recuperação','Como estão meu sono e minha recuperação pelos dados que você tem? Devo ajustar a intensidade dos treinos?'],['📈 Onde estou estagnado?','Em quais exercícios estou estagnado ou regredindo, e o que mudar para voltar a progredir?']];
+function aiContext(){const p=P(),b=bodyNow(),lim=ymd(addD(new Date(),-27)),L=[];
+  L.push(`Hoje: ${today()} (${DOW[new Date().getDay()]}).`);
+  L.push('Perfil: '+([p.nome&&'nome '+p.nome,p.sexo==='M'?'homem':p.sexo==='F'?'mulher':'',age()?age()+' anos':'',num(p.altura)?p.altura+' cm':'',b.peso?'peso '+nf(b.peso.v)+' kg':'',b.imc?'IMC '+nf(b.imc):'',p.obj?'objetivo: '+p.obj:'',p.ativ?'atividade: '+((ATIV.find(x=>x[0]===p.ativ)||[])[1]||''):''].filter(Boolean).join(', ')||'não preenchido')+'.');
+  if(S.plans.length)L.push('Fichas:\n'+S.plans.map(pl=>`- ${pl.name}: `+pl.ex.map(e=>`${e.name} ${e.sets}x${e.reps}${e.prog?' (progressão de '+e.prog+')':''}`).join('; ')).join('\n'));
+  const ws=S.workouts.filter(w=>w.date>=lim);
+  L.push(ws.length?'Treinos das últimas 4 semanas:\n'+ws.map(w=>`- ${w.date} ${w.name} [${TYPES[w.type]}] `+(w.type==='musc'?w.ex.map(e=>`${e.name}: ${wk(e).map(x=>nf(num(x.kg))+'x'+x.reps+(num(x.rpe)?' RPE'+x.rpe:'')).join(', ')}`).join('; ')+(w.dur?` (${w.dur} min)`:''):summary(w).replace(/<[^>]+>/g,''))).join('\n'):'Nenhum treino nas últimas 4 semanas.');
+  const rec={};for(const w of S.workouts)if(w.type==='musc')for(const e of w.ex){const x=best(e);if(x&&x.kg&&(!rec[e.name]||x.e>rec[e.name].e))rec[e.name]={...x,date:w.date}}
+  const rl=Object.entries(rec);if(rl.length)L.push('Recordes (1RM estimado): '+rl.map(([n,r])=>`${n} ${nf(r.kg)}x${r.reps} (~${nf(r.e,0)} kg em ${r.date})`).join('; '));
+  if(S.goals.length)L.push('Metas: '+S.goals.map(g=>{const st=goalState(g);return `${st.label}: ${st.val}`}).join('; '));
+  if(S.body.length)L.push('Medidas recentes: '+S.body.slice(-4).map(r=>r.date+' '+BODY.filter(k=>num(r[k[0]])).map(k=>k[1]+' '+nf(num(r[k[0]]))+k[2]).join(' ')).join(' | '));
+  if(AI.saude&&HC&&HC.d){const h=HC.d;L.push('Dados do Samsung Health (Health Connect, últimos 14 dias):'+(arr(h.passos).length?'\n- passos por dia: '+h.passos.map(x=>x.dia.slice(5)+'='+x.passos).join(', '):'')+(arr(h.sono).length?'\n- sono em horas por noite: '+h.sono.map(x=>String(x.fim).slice(5,10)+'='+x.horas).join(', '):'')+(arr(h.fc).length?'\n- frequência cardíaca por dia (mín/média/máx): '+h.fc.map(x=>x.dia.slice(5)+'='+x.min+'/'+x.media+'/'+x.max).join(', '):'')+(arr(h.peso).length?'\n- pesagens: '+h.peso.slice(-5).map(x=>String(x.quando).slice(0,10)+'='+x.kg+'kg').join(', '):'')+(arr(h.exercicios).length?'\n- exercícios registrados em outros apps: '+h.exercicios.map(x=>String(x.inicio).slice(0,10)+' '+(x.titulo||'tipo '+x.tipo)+' '+x.min+'min').join('; '):''))}
+  return L.join('\n')}
+async function aiSend(text){text=String(text||'').trim();if(!text||aiBusy)return;if(!AI.key)return go('coach');
+  CHAT.push({role:'user',text});aiBusy=true;chatSave();if(view!=='coach')go('coach');else render();
+  const msgs=[{role:'developer',content:AI_SYS+'\n\nDADOS DO USUÁRIO:\n'+aiContext()},...CHAT.filter(m=>m.role!=='erro').slice(-16).map(m=>({role:m.role,content:(m.text||'')+(m.plans?'\n(Fichas propostas no app: '+m.plans.map(x=>x.nome).join(', ')+')':'')}))];
+  try{const r=await aiPost({model:AI.model||'muse-spark-1.3',messages:msgs,tools:AI_TOOLS});const m=(r.choices&&r.choices[0]&&r.choices[0].message)||{};
+    let txt=typeof m.content==='string'?m.content:arr(m.content).map(c=>c&&c.text||'').join('');const plans=[];
+    for(const tc of arr(m.tool_calls))if(tc.function&&tc.function.name==='criar_ficha'){try{const a=JSON.parse(tc.function.arguments);if(a&&arr(a.exercicios).length)plans.push(a)}catch(e){}}
+    if(!txt&&!plans.length)txt='(O Muse não respondeu nada. Tente perguntar de outro jeito.)';CHAT.push({role:'assistant',text:txt||'',...(plans.length?{plans}:{})})}
+  catch(e){CHAT.push({role:'erro',text:aiErr(e)})}
+  aiBusy=false;chatSave();if(view==='coach')render()}
+function md(t){const lines=esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').split('\n');let o='',ul=false;
+  for(const l of lines){const m=l.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)/);if(m){if(!ul){o+='<ul>';ul=true}o+=`<li>${m[1]}</li>`;continue}if(ul){o+='</ul>';ul=false}const h=l.match(/^#{1,4}\s+(.*)/);o+=h?`<p><b>${h[1]}</b></p>`:l.trim()?`<p>${l}</p>`:''}
+  return o+(ul?'</ul>':'')}
+const planCard=(p,mi,pi)=>`<div class="aiplan"><b>${esc(p.nome)}</b><ul>${arr(p.exercicios).map(e=>`<li>${esc(e.nome)} <span class="muted">${num(e.series)||3}×${num(e.reps)||10}${e.progressao==='carga'?' · ↑ carga':e.progressao==='reps'?' · ↑ reps':''}</span></li>`).join('')}</ul>${p.salva?'<span class="tag">Salva nas suas fichas</span>':`<button class="pri sm" data-a="aisave" data-m="${mi}" data-p="${pi}">Salvar ficha</button>`}</div>`;
+const coachCard=()=>`<section class="panel"><div class="ph"><h2>Treinador Muse</h2></div><p class="hint" style="margin:-4px 0 10px">${AI.key?'Pergunte sobre seus treinos, recuperação ou peça uma ficha nova.':'Conecte a IA da Meta para analisar seus treinos e o Samsung Health e montar fichas.'}</p><div class="row"><button class="pri sm" data-a="aiq" data-i="0">Analisar minha semana</button><button class="sm" data-a="aiq" data-i="1">Montar ficha</button><button class="sm ghost" data-a="go" data-v="coach">Conversar</button></div></section>`;
+V.coach=()=>{if(!AI.key)return `<div class="head"><div><h1>Treinador Muse</h1><p class="sub">A IA da Meta analisa seus treinos e os dados do Samsung Health, monta fichas e tira dúvidas.</p></div></div><section class="panel"><h2 style="margin-bottom:8px">Falta a sua chave da Meta</h2><ol class="hint" style="padding-left:20px"><li>Crie uma conta em <b>dev.meta.ai</b> (Meta Model API).</li><li>Gere uma chave de API.</li><li>Cole em <b>Configurações › Treinador Muse</b>.</li></ol><p class="fine">A chave fica só neste celular. O uso é cobrado pela Meta, na sua conta de lá.</p><button class="pri big" data-a="go" data-v="config">Abrir Configurações</button></section>`;
+  return `<div class="head"><div><h1>Treinador Muse</h1><p class="sub">${AI.saude&&HC?'Usa seus treinos e os dados do Samsung Health.':'Usa seus treinos, fichas e medidas.'}</p></div>${CHAT.length?'<button class="sm ghost" data-a="aiclear">Nova conversa</button>':''}</div>
+  <div class="chips" style="margin-bottom:14px">${AI_QUICK.map((q,i)=>`<button class="chip" data-a="aiq" data-i="${i}"${aiBusy?' disabled':''}>${q[0]}</button>`).join('')}</div>
+  <div class="chat" id="chat">${CHAT.length?CHAT.map((m,mi)=>`<div class="msg ${m.role}">${m.role==='assistant'?md(m.text||''):esc(m.text)}${arr(m.plans).map((x,pi)=>planCard(x,mi,pi)).join('')}</div>`).join(''):'<p class="empty">Escolha um atalho acima ou escreva sua pergunta.</p>'}${aiBusy?'<div class="msg assistant typing">Pensando…</div>':''}</div>
+  <form id="fai" class="aibar"><textarea id="ai-in" rows="1" placeholder="Pergunte ao treinador…"${aiBusy?' disabled':''}></textarea><button class="pri" type="submit"${aiBusy?' disabled':''}>Enviar</button></form>`};
+
 /* ---------- actions ---------- */
 function commitW(w){leaveSample();const i=S.workouts.findIndex(x=>x.id===w.id);if(i>=0)S.workouts[i]=w;else S.workouts.push(w);S.workouts.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);putW(w)}
 /* ---------- progressão da ficha ----------
@@ -745,6 +823,13 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-a]
     if(a==='xup'&&i>0)session.ex.splice(i-1,0,session.ex.splice(i,1)[0]);
     if(a==='xrm')session.ex.splice(i,1);
     saveSess();closeDlg();return render()}
+  if(a==='hcread')return hcRead(false);
+  if(a==='aiq'){const q=AI_QUICK[+b.dataset.i];if(!q)return;if(!AI.key)return go('coach');if(q[1]==='__ficha'){if(view!=='coach')go('coach');setTimeout(()=>{const t=$('#ai-in');if(t){t.value='Monte uma ficha para ';t.focus();t.setSelectionRange(t.value.length,t.value.length)}},80);return}return aiSend(q[1])}
+  if(a==='aisave'){const m=CHAT[+b.dataset.m],pp=m&&arr(m.plans)[+b.dataset.p];if(!pp||pp.salva)return;
+    S.plans.push({id:uid(),name:String(pp.nome||'Ficha do Muse').slice(0,60),ex:arr(pp.exercicios).map(e=>({name:String(e.nome||'').slice(0,60),group:GROUPS.includes(e.grupo)?e.grupo:groupOf(e.nome),sets:Math.max(1,Math.min(10,parseInt(e.series)||3)),reps:Math.max(1,Math.min(50,parseInt(e.reps)||10)),...(e.progressao==='carga'||e.progressao==='reps'?{prog:e.progressao,inc:String(num(e.incremento_kg)||2.5)}:{})}))});
+    putCfg();pp.salva=true;chatSave();render();return toast('Ficha salva. Ela aparece em Treinar')}
+  if(a==='aiclear'){if(!armed(b,'Confirmar'))return;CHAT=[];chatSave();return render()}
+  if(a==='aitest'){if(!AI.key)return toast('Cole a chave primeiro');b.disabled=true;aiPost({model:AI.model||'muse-spark-1.3',messages:[{role:'user',content:'Responda apenas: ok'}],max_tokens:5}).then(()=>toast('Conexão com o Muse funcionando')).catch(e=>toast(aiErr(e))).finally(()=>{b.disabled=false});return}
   if(a==='dlgdone'){closeDlg();return render()}
   if(a==='dadosdlg')return dadosDlg();
   if(a==='medidlg')return medidaDlg();
@@ -822,6 +907,9 @@ document.addEventListener('change',ev=>{const t=ev.target;
   if(t.dataset.pe==='prog'){const w=t.closest('#dlg [data-pid]');if(w)return planMenu(w.dataset.pid,+t.closest('[data-k]').dataset.k);return render()}
   if(t.id==='ex-sel'){curEx=t.value;return render()}
   if(t.id==='bm'){bodyM=t.value;const f=$('.fig[data-c="body"]');if(f)CH.body(f);return}
+  if(t.id==='ai-key'){AI.key=t.value.trim();aiSave();return toast(AI.key?'Chave salva neste celular':'Chave apagada')}
+  if(t.id==='ai-model'){AI.model=t.value.trim()||'muse-spark-1.3';return aiSave()}
+  if(t.id==='ai-saude'){AI.saude=t.checked;return aiSave()}
   if(t.id==='cfg-rest'){S.rest=+t.value;return putCfg()}
   if(t.id==='cfg-rpe'){S.rpe=t.checked;return putCfg()}
   if(t.id==='set-bar'){S.bar=num(t.value)>0?num(t.value):20;t.value=nf(S.bar);return putCfg()}
@@ -834,6 +922,7 @@ document.addEventListener('change',ev=>{const t=ev.target;
 });
 function paceOut(){const o=$('#c-pace');if(!o)return;const km=num($('#c-km').value),mi=num($('#c-min').value);o.innerHTML=km&&mi?`Pace <b>${mmss(mi*60/km)}/km</b> · velocidade <b>${nf(km/(mi/60))} km/h</b>`:'Informe distância e duração para ver o pace.'}
 document.addEventListener('submit',ev=>{ev.preventDefault();const f=ev.target;
+  if(f.id==='fai'){const t=$('#ai-in');aiSend(t.value);return}
   if(f.id==='fa'){const em=$('#fa-email').value.trim(),pw=$('#fa-pass').value,up=ev.submitter&&ev.submitter.dataset.m==='up',bs=$$('#fa button');bs.forEach(x=>x.disabled=true);
     (up?fb.signUp(em,pw):fb.signIn(em,pw)).then(()=>toast(up?'Conta criada! Seus treinos agora ficam salvos nela':'Pronto, você entrou na sua conta')).catch(e=>{toast(authMsg(e));bs.forEach(x=>x.disabled=false)});return}
   if(f.id==='fx'){const n=$('#nx').value.trim();if(!n)return;session.ex.push({name:n,group:groupOf(n),sets:[{kg:(lastOf(n)?.sets[0]?.kg)??'',reps:'',done:false}]});saveSess();render();const xs=$$('.ex');xs[xs.length-1]?.scrollIntoView({block:'center'});return}
@@ -847,7 +936,7 @@ document.addEventListener('submit',ev=>{ev.preventDefault();const f=ev.target;
 const root=document.documentElement,viewerTheme=root.getAttribute('data-theme');let tm=lsGet(LST)||'auto';
 function applyTheme(){if(tm==='auto'){viewerTheme?root.setAttribute('data-theme',viewerTheme):root.removeAttribute('data-theme')}else root.setAttribute('data-theme',tm==='claro'?'light':'dark');$$('[data-a="theme"]').forEach(x=>x.classList.toggle('on',x.dataset.m===tm));$$('.fig').forEach(f=>CH[f.dataset.c]&&CH[f.dataset.c](f));call('setTheme',tm==='noturno'||(tm==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches))}
 
-function start(){applyTheme();route();setSync('local');cloud();pushWidget()}
+function start(){applyTheme();route();setSync('local');cloud();pushWidget();if(HC&&Date.now()-HC.at>6*3600e3)hcRead(true)}
 start();
 }
 </script>
