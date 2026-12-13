@@ -376,11 +376,24 @@ public class MainActivity extends Activity {
          */
         @JavascriptInterface
         public void aiRequest(String id, String key, String body) {
+            aiRequest2(id, "meta", key, body);
+        }
+
+        /** Chat com a IA escolhida. Só aceita provedores desta lista fixa (nunca uma URL vinda da página). */
+        @JavascriptInterface
+        public void aiRequest2(String id, String prov, String key, String body) {
+            final String url = "gemini".equals(prov) ? "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+                    : "groq".equals(prov) ? "https://api.groq.com/openai/v1/chat/completions"
+                    : "meta".equals(prov) ? AI_URL : null;
+            if (url == null) {
+                runOnUiThread(() -> web.evaluateJavascript("window.__aiDone&&window.__aiDone(" + JSONObject.quote(id) + ",false,\"Provedor desconhecido\")", null));
+                return;
+            }
             new Thread(() -> {
                 boolean ok = false;
                 String out;
                 try {
-                    HttpURLConnection c = (HttpURLConnection) new URL(AI_URL).openConnection();
+                    HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
                     c.setRequestMethod("POST");
                     c.setConnectTimeout(20000);
                     c.setReadTimeout(180000);
