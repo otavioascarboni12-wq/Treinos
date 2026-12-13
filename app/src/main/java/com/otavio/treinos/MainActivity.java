@@ -263,7 +263,8 @@ public class MainActivity extends Activity {
                 pendingSave = data;
                 Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
                 i.addCategory(Intent.CATEGORY_OPENABLE);
-                i.setType("application/json");
+                String fl = filename.toLowerCase();
+                i.setType(fl.endsWith(".csv") ? "text/csv" : fl.endsWith(".pdf") ? "application/pdf" : fl.endsWith(".png") ? "image/png" : fl.endsWith(".svg") ? "image/svg+xml" : "application/json");
                 i.putExtra(Intent.EXTRA_TITLE, filename);
                 try {
                     startActivityForResult(i, REQ_SAVE);
@@ -282,6 +283,28 @@ public class MainActivity extends Activity {
             try { end = Long.parseLong(endMs); } catch (NumberFormatException e) { return; }
             runOnUiThread(() -> askNotifications());
             Rest.start(getApplicationContext(), end);
+        }
+
+        /** Temporizador de HIIT: aviso de troca de fase com textos próprios. */
+        @JavascriptInterface
+        public void timerPhase(String endMs, String title, String endTitle, String endText) {
+            long end;
+            try { end = Long.parseLong(endMs); } catch (NumberFormatException e) { return; }
+            runOnUiThread(() -> askNotifications());
+            Rest.start(getApplicationContext(), end, title, endTitle, endText, "timer");
+        }
+
+        /** Compartilhar texto (fichas, resumos) pelo menu do Android. */
+        @JavascriptInterface
+        public void shareText(String title, String text) {
+            runOnUiThread(() -> {
+                Intent i = new Intent(Intent.ACTION_SEND);
+                i.setType("text/plain");
+                i.putExtra(Intent.EXTRA_SUBJECT, title);
+                i.putExtra(Intent.EXTRA_TEXT, text);
+                try { startActivity(Intent.createChooser(i, title)); }
+                catch (ActivityNotFoundException e) { Toast.makeText(MainActivity.this, "Nenhum app para compartilhar", Toast.LENGTH_LONG).show(); }
+            });
         }
 
         @JavascriptInterface
@@ -449,7 +472,8 @@ public class MainActivity extends Activity {
             }
             try (OutputStream out = getContentResolver().openOutputStream(data.getData())) {
                 if (out == null) throw new IOException("sem saída");
-                out.write(text.getBytes(StandardCharsets.UTF_8));
+                if (text.startsWith("base64:")) out.write(android.util.Base64.decode(text.substring(7), android.util.Base64.DEFAULT));
+                else out.write(text.getBytes(StandardCharsets.UTF_8));
                 saveDone(true);
             } catch (IOException e) {
                 saveDone(false);

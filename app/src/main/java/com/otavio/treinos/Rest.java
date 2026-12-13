@@ -58,14 +58,19 @@ public final class Rest {
 
     /** Começa (ou recomeça, no +15 s) o descanso que termina em endMs. */
     static void start(Context c, long endMs) {
+        start(c, endMs, "Descanso", "Descanso acabou", "Bora para a próxima série!", "treinar");
+    }
+
+    static void start(Context c, long endMs, String title, String endTitle, String endText, String hash) {
+        c.getSharedPreferences("rest", Context.MODE_PRIVATE).edit().putString("t", endTitle).putString("x", endText).putString("h", hash).apply();
         channels(c);
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         nm.cancel(ID_END);
         long left = Math.max(1000, endMs - System.currentTimeMillis());
         Notification n = new Notification.Builder(c, CH_RUN)
                 .setSmallIcon(R.drawable.ic_stat_treinos)
-                .setContentTitle("Descanso")
-                .setContentText("Toque para voltar ao treino")
+                .setContentTitle(title)
+                .setContentText("Toque para voltar ao app")
                 .setUsesChronometer(true)
                 .setChronometerCountDown(true)
                 .setWhen(endMs)
@@ -74,7 +79,7 @@ public final class Rest {
                 .setOnlyAlertOnce(true)
                 .setCategory(Notification.CATEGORY_STOPWATCH)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
-                .setContentIntent(openApp(c, "treinar", 2))
+                .setContentIntent(openApp(c, hash, 2))
                 .setTimeoutAfter(left + 1000)
                 .build();
         nm.notify(ID_RUN, n);
@@ -110,14 +115,15 @@ public final class Rest {
             return;
         }
         channels(c);
+        android.content.SharedPreferences sp = c.getSharedPreferences("rest", Context.MODE_PRIVATE);
         Notification n = new Notification.Builder(c, CH_END)
                 .setSmallIcon(R.drawable.ic_stat_treinos)
-                .setContentTitle("Descanso acabou")
-                .setContentText("Bora para a próxima série!")
+                .setContentTitle(sp.getString("t", "Descanso acabou"))
+                .setContentText(sp.getString("x", "Bora para a próxima série!"))
                 .setCategory(Notification.CATEGORY_ALARM)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setAutoCancel(true)
-                .setContentIntent(openApp(c, "treinar", 3))
+                .setContentIntent(openApp(c, sp.getString("h", "treinar"), 3))
                 .setTimeoutAfter(2 * 60 * 1000)
                 .build();
         nm.notify(ID_END, n);
