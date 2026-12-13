@@ -182,3 +182,13 @@ Classe `.chip`, agrupada em `.chips` (8 entre chips).
 - Cabeçalho de mês do histórico (`.month`): Title M com o total de treinos à direita e linha de 2 em `--ink`.
 - Barra de progresso da sessão (`.sprog`): medidor de 8 de altura com as séries concluídas.
 - Estado vazio (`.empty`): texto `--mut`, padding 32 por 16 e, quando fizer sentido, um botão de ação.
+
+### Componentes das Fases 1 a 5
+- Mapa muscular (`bodyMap`): duas figuras (frente e costas, viewBox 120 × 250) com contornos anatômicos; um lado é desenhado e espelhado. Músculo principal em `--or`, secundário em `--or` a 45%, sem uso em `--ink` a 16% sobre `--card`. Na recuperação, a cor vai de `--or` a 8% (recuperado) até 93% (mais fadiga). Tocável quando abre a biblioteca filtrada.
+- Linha de exercício (`.xrow`): nome em Body L 600 e detalhes em Body S `--mut`, altura mínima 56, estrela de favorito com 48 de largura.
+- Barras por músculo (`.mbar`): trilho de 12 de altura em `--line`; séries diretas em `--or`, indiretas em `--or` a 40%; meta marcada por uma barra de 4 em `--ink`.
+- Calendário (`.cday`): dias com raio 8 e altura mínima 64 (52 abaixo de 400 de largura). Musculação com fundo `--or`, cardio `--or` a 40%, HIIT `--ink`, planejado com borda tracejada de 2 em `--or`, hoje com anel interno de 2 em `--or`.
+- Cartão de ciclo: semana modelo em 7 colunas (`.cweek`) e semanas como chips (`.cwks`); ciclo ativo com borda de 2 em `--or`.
+- Temporizador (`.timer`): números em Barlow Condensed 800, de 88 a 160; trabalho em `--or`, descanso em `--mut`.
+- Conquistas (`.ach`): cartões com raio 12 e borda `--line` (conquistada: `--or` a 50%), barra de progresso padrão.
+- Ferramentas do Treinar (`.tools`): quatro botões de 72 de altura com ícone e rótulo Label S.

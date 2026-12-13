@@ -1,6 +1,6 @@
 # Treinos: contexto para agentes (OpenCode, Claude Code e afins)
 
-App Android pessoal de registro e acompanhamento de treinos (musculação, cardio e HIIT). Dono: Otávio (conta GitHub `otavioascarboni12-wq`). Estado atual: build 17 (13/12/2026), Fases 1 a 5 do plano de evolução concluídas.
+App Android pessoal de registro e acompanhamento de treinos (musculação, cardio e HIIT). Dono: Otávio (conta GitHub `otavioascarboni12-wq`). Estado atual (13/12/2026), Fases 1 a 5 do plano de evolução concluídas, Treinador com Gemini/Groq/Muse e mapa muscular anatômico.
 
 ## Como trabalhar com o usuário
 
@@ -21,14 +21,14 @@ App Android pessoal de registro e acompanhamento de treinos (musculação, cardi
 
 ### Java (ponte `window.AndroidBridge`)
 
-- `MainActivity.java`: WebView, seletor de arquivos/fotos, ponte JS. Métodos: `saveFile(nome, dados)` (texto ou `base64:...` para PDF/PNG; tipo pelo sufixo .json/.csv/.pdf/.png/.svg), `restStart(fimMs)`, `restStop()`, `timerPhase(fimMs, titulo, tituloFim, textoFim)`, `shareText(titulo, texto)`, `setWidget(json)`, `setTheme(escuro)`, `healthAvailable`, `healthSync`, `healthDelete`, `healthRead(dias)`, `googleSignIn(clientId)`, `aiRequest(id, chave, corpo)` (POST para URL FIXA da Meta: `AI_URL`).
+- `MainActivity.java`: WebView, seletor de arquivos/fotos, ponte JS. Métodos: `saveFile(nome, dados)` (texto ou `base64:...` para PDF/PNG; tipo pelo sufixo .json/.csv/.pdf/.png/.svg), `restStart(fimMs)`, `restStop()`, `timerPhase(fimMs, titulo, tituloFim, textoFim)`, `shareText(titulo, texto)`, `setWidget(json)`, `setTheme(escuro)`, `healthAvailable`, `healthSync`, `healthDelete`, `healthRead(dias)`, `googleSignIn(clientId)`, `aiRequest2(id, provedor, chave, corpo)` (POST só para a lista fixa: `gemini`, `groq`, `meta`; `aiRequest` antigo = Meta).
 - Respostas do Java chegam por funções globais: `window.__saveDone`, `__googleDone`, `__hcRead`, `__aiDone`.
 - `Health.java` (Health Connect, leitura e escrita), `GoogleLogin.java` (Credential Manager), `Rest.java` + `RestReceiver.java` (notificação/alarme do descanso e do timer HIIT), `TreinosWidget.java` (widget).
 - No JS, sempre chame o nativo por `call('metodo', ...args)`, que ignora métodos ausentes (navegador comum).
 
 ## Dados (versão 2)
 
-- `localStorage`: `treinos.v1` (objeto principal `S`), `treinos.sessao` (treino em andamento), `treinos.tema`, `treinos.ia` (chave/modelo do Muse, NUNCA sincronizar nem exportar), `treinos.chat`, `treinos.hc` (leitura do Health Connect). Fotos no IndexedDB `treinos-fotos`.
+- `localStorage`: `treinos.v1` (objeto principal `S`), `treinos.sessao` (treino em andamento), `treinos.tema`, `treinos.ia` ({prov, keys:{gemini,groq,meta}, models, saude}: IA do Treinador, NUNCA sincronizar nem exportar), `treinos.chat`, `treinos.hc` (leitura do Health Connect). Fotos no IndexedDB `treinos-fotos`.
 - `S` tem: `workouts`, `plans`, `goals`, `body`, `photos`, `rest`, `profile` (inclui `lim`, limitações), `bar`, `plates`, `hc`, `rpe`, `rir`, `xlib` (exercícios próprios), `xnotes` ({idExercicio: nota permanente}), `xfav`, `eqp` (equipamentos disponíveis), `cycles`, `sched` (calendário: {data: {p: idFicha|'rest'|''}}), `mgoals` (metas de séries por músculo), `secw` (peso das séries indiretas), `achOff`, `v: 2`, `sample`.
 - Treino: `{id, type:'musc'|'cardio'|'hiit', date:'AAAA-MM-DD', name, notes, dur, t0, planId, ex:[{name, xid, group, ss, note, tempo, sets:[{kg, reps, t, rpe, rir, tp, tr}]}]}`. Tipos de série `t`: `w` aquecimento, `d` drop, `f` falha, `rp` rest-pause, `my` myo-reps, `cl` cluster, `pa` parciais (`rp/my/cl/pa` contam volume, não 1RM/recordes: `NOPR`).
 - Exercícios: catálogo `XC` (71, IDs fixos como `supino-reto`) + `S.xlib` (IDs `u-...`). Funções: `X(id)`, `xidOf(nome)` (aceita apelidos), `ensureX(nome, grupo)` (cria exercício próprio para nome novo), `xOfE(e)`.
@@ -43,7 +43,7 @@ App Android pessoal de registro e acompanhamento de treinos (musculação, cardi
 - Cliques: um único `document.addEventListener('click', ...)` com `data-a="acao"`. **Armadilhas**: ações que começam com `x` e têm `data-i` caem no bloco da sessão; ações que começam com `p` dentro de `[data-pid]` caem no bloco das fichas. Coloque handlers novos antes desses blocos ou use outro prefixo.
 - Diálogo único `#dlg` (`openDlg`, `closeDlg`, `dlgHead`). Avisos: `toast(msg, desfazer)`. Confirmação de ação destrutiva: `armed(botao, 'Confirmar')`.
 - Gráficos SVG próprios: `CH.<nome>` + `<div class="fig" data-c="<nome>">`; helpers `barsChart`, `lineChart`, `weekly`.
-- Treinador Muse: `AI_QUICK` (a ordem importa: índices 0 e 1 são usados por botões fixos; acrescente no fim), `aiContext()`, `aiPost()`, `AI_SYS`, ferramenta `criar_ficha` (sempre exige o usuário tocar em "Salvar ficha").
+- Treinador (IA): provedores em `PROV` (Google Gemini `gemini-3.8-flash`, Groq `openai/gpt-oss-120b`, Meta Muse `muse-spark-1.3`), helpers `aiKey()`, `aiModel()`, `aiName()`. `AI_QUICK` (a ordem importa: índices 0 e 1 são usados por botões fixos; acrescente no fim), `aiContext()`, `aiPost()`, `AI_SYS`, ferramenta `criar_ficha` (sempre exige o usuário tocar em "Salvar ficha").
 - Cuidado: re-renderizar a tela inteira num evento `change` pode engolir o toque seguinte (já aconteceu no timer). Prefira atualizar só o trecho.
 
 ## Build, release e verificação
@@ -58,19 +58,13 @@ App Android pessoal de registro e acompanhamento de treinos (musculação, cardi
 
 Scripts Playwright em Python que sobem `python -m http.server` na pasta de assets e simulam a ponte Android e o Firebase. Rodar de dentro de `tests/`: `pip install playwright && python -m playwright install chromium`, depois `python t15.py` etc. Imagens de tela vão para `tests/out/` (não versionar).
 
-- `t6` progressão de carga/reps e pirâmide · `t7` conta e sincronização (Firebase simulado) · `t9` perfil e configurações · `t10` telas de cadastro e cardio/HIIT · `t11` Treinador Muse (API simulada) · `t12` varredura visual em 360/390/430/760/1024, claro e escuro · `t13` fluxo completo de treino, histórico, temas, teclado · `t15` Fase 1 (biblioteca, migração, notas, RIR, cadência, substituição, backup) · `t16` Fases 2 a 5 (músculos, ciclos/deload, calendário, relatórios, arquivos, ficha compartilhada, timer, conquistas, atalhos do Muse).
+- `t6` progressão de carga/reps e pirâmide · `t7` conta e sincronização (Firebase simulado) · `t9` perfil e configurações · `t10` telas de cadastro e cardio/HIIT · `t11` Treinador (API simulada, três provedores e migração da chave antiga) · `t12` varredura visual em 360/390/430/760/1024, claro e escuro · `t13` fluxo completo de treino, histórico, temas, teclado · `t15` Fase 1 (biblioteca, migração, notas, RIR, cadência, substituição, backup) · `t16` Fases 2 a 5 (músculos, ciclos/deload, calendário, relatórios, arquivos, ficha compartilhada, timer, conquistas, atalhos do Muse).
 - Todos passavam no build 17. Rode a suíte inteira depois de qualquer mudança. Cada linha `errors []` no fim indica que a página não teve erro de JavaScript.
 
 ## Pendências (próximos passos)
 
-1. **Trocar ou complementar o Muse por uma IA gratuita** (pedido atual do usuário). Plano combinado: em Configurações › Treinador, escolher o provedor (Meta Muse, Google Gemini, Groq), cada um com a própria chave guardada só no aparelho. Os três usam o formato de chat compatível com OpenAI:
-   - Gemini: endpoint compatível com OpenAI em `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions` (confirme na documentação atual), chave do Google AI Studio. No plano gratuito o Google pode usar os dados para treinar modelos: avise o usuário e atualize `privacidade.html`.
-   - Groq: `https://api.groq.com/openai/v1/chat/completions`, chave de console.groq.com.
-   - No Java, `aiRequest` hoje só aceita `AI_URL` da Meta. Troque por uma **lista fixa** de URLs permitidas (receba um código do provedor, não uma URL livre).
-   - Mantenha: ferramenta `criar_ficha` com confirmação, contexto de `aiContext()`, erros por código HTTP, chave fora do backup e da nuvem. Ajuste `t11` para cobrir os provedores.
-2. Atualizar `design-system.md` com os componentes criados nas Fases 1 a 5 (biblioteca, mapa muscular, barras por músculo, calendário, ciclos, timer, conquistas).
-3. Testar no celular real o que só foi verificado em navegador: compartilhar, salvar PDF/PNG/CSV, avisos do timer HIIT com a tela bloqueada (o Android só garante o aviso da próxima troca de fase).
-4. A sugestão de deload (`deloadSignal`) existe, mas nenhum teste a disparou ainda.
+1. Testar no celular real o que só foi verificado em navegador: compartilhar, salvar PDF/PNG/CSV, avisos do timer HIIT com a tela bloqueada (o Android só garante o aviso da próxima troca de fase).
+2. A sugestão de deload (`deloadSignal`) existe, mas nenhum teste a disparou ainda.
 
 ## Segurança
 
