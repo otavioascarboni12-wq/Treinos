@@ -33,11 +33,11 @@ async def main():
                 ov=await pg.evaluate('''()=>{const W=document.documentElement.clientWidth;return [...document.querySelectorAll('#main *')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&r.right>W+1&&!e.closest('.secnav,.scroll,.fig,svg')}).slice(0,4).map(e=>e.tagName+'.'+e.className+' '+Math.round(e.getBoundingClientRect().right))}''')
                 if ov: print(theme,tag,v,'OVERFLOW',ov)
                 if tag in('s','t') and (theme=='light' or v in('painel','musculos','calendario','timer','exercicio:supino-reto')):
-                    await pg.screenshot(path=fOUT+'r_{theme}_{tag}_{v}.png',full_page=True)
+                    await pg.screenshot(path=OUT+f'r_{theme}_{tag}_{v}.png',full_page=True)
             # sessão
             await pg.goto('http://localhost:8777/index.html#treinar');await pg.wait_for_timeout(300)
             await pg.click('[data-a=start][data-id=pA]');await pg.wait_for_timeout(400)
-            await pg.screenshot(path=fOUT+'r_{theme}_{tag}_sess.png',full_page=True)
+            await pg.screenshot(path=OUT+f'r_{theme}_{tag}_sess.png',full_page=True)
             await pg.evaluate("localStorage.removeItem('treinos.sessao')")
             await ctx.close()
         print('errors',errs);await b.close()

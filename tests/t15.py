@@ -24,7 +24,7 @@ async def main():
         await pg.fill('#xq','');await pg.click('[data-a=xg][data-g="Pernas"]');await pg.wait_for_timeout(150);print('filtro Pernas:',await pg.locator('#xlist .xrow').count())
         await pg.click('details.more summary');await pg.select_option('#xf-eq','maquina');await pg.wait_for_timeout(150);print('Pernas+Máquina:',await pg.locator('#xlist .xrow').count())
         await pg.select_option('#xf-eq','');await pg.click('[data-a=xg][data-g=""]');await pg.wait_for_timeout(100)
-        await pg.click('details.more summary');await pg.wait_for_timeout(100);await pg.click('.bm-m[data-m="triceps"] >> nth=0');await pg.wait_for_timeout(200);print('mapa tríceps (princ.+sec.):',await pg.locator('#xlist .xrow').count())
+        await pg.click('details.more summary');await pg.wait_for_timeout(100);await pg.click('.bm-m[data-m="triceps"] path >> nth=0');await pg.wait_for_timeout(200);print('mapa tríceps (princ.+sec.):',await pg.locator('#xlist .xrow').count())
         await pg.click('[data-a=xm][data-m=""]');await pg.wait_for_timeout(100)
         await pg.click('[data-a=xfav][data-id="supino-reto"]');await pg.wait_for_timeout(100);await pg.click('[data-a=xtab][data-t=fav]');await pg.wait_for_timeout(100);print('favoritos:',await pg.locator('#xlist .xmain b').all_text_contents())
         await pg.click('[data-a=xtab][data-t=rec]');await pg.wait_for_timeout(100);print('recentes:',await pg.locator('#xlist .xmain b').all_text_contents())
