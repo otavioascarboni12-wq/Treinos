@@ -12,6 +12,12 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <!-- Health Connect: gravar sessões de exercício (Android 14+) -->
     <uses-permission android:name="android.permission.health.WRITE_EXERCISE" />
+    <!-- Health Connect: ler o que o Samsung Health grava (para o app e o treinador Muse) -->
+    <uses-permission android:name="android.permission.health.READ_STEPS" />
+    <uses-permission android:name="android.permission.health.READ_SLEEP" />
+    <uses-permission android:name="android.permission.health.READ_WEIGHT" />
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
+    <uses-permission android:name="android.permission.health.READ_EXERCISE" />
 
     <application
         android:allowBackup="true"
