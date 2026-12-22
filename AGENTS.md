@@ -56,7 +56,9 @@ App Android pessoal de registro e acompanhamento de treinos (musculação, cardi
 
 ## Corpo 3D, recomendações e ilustrações
 
-- `corpo3d.js` + `corpo3d.bin`: visualizador WebGL próprio, sem biblioteca, carregado só quando o usuário escolhe 3D (`treinos.corpo` no localStorage). A malha tem só o lado direito (espelhado no desenho) e um rótulo de músculo por vértice; a ordem de `NM` no JS e no gerador precisa ser igual. Gerador: `python3 tests/corpo3d_malha.py .68 app/src/main/assets/corpo3d.bin` (numpy, scikit-image, fast-simplification).
+- `corpo3d.js` + `corpo3d.bin`: visualizador WebGL próprio, sem biblioteca, carregado só quando o usuário escolhe 3D (`treinos.corpo` no localStorage). A malha tem só o lado direito (espelhado no desenho) e um rótulo de músculo por vértice; a ordem de `NM` no JS e no gerador precisa ser igual.
+- 2D (`bodyMap2`): imagens `corpo2d-f.webp` e `corpo2d-b.webp` com os contornos de `BM` por cima, pintados em `multiply`. Imagem, contornos e malha 3D saem do mesmo gerador; não editar um sem gerar os outros.
+- Gerador: `tests/corpo3d_malha.py` (instruções no topo). O corpo vem da malha do MakeHuman, licença CC0.
 - `mount3D()` roda a cada `render()`; sem WebGL, volta para o 2D. Toque em músculo (2D ou 3D): `musTap(m)` → lista na tela `#corpo` ou diálogo nas outras. Ranking em `musRec()`.
 - `assets/ex/<id>.webp`: ilustrações da Everkinetic (CC BY-SA 4.0: manter o crédito em `exFig` e `ex/LICENCA.txt`), duas posições lado a lado, só o canal alfa importa. A lista de quem tem imagem é `EXI`; `EX1` = uma posição só. 8 exercícios não têm ilustração.
 - Treinador: `aiAsk()` repete em erro 5xx e troca para os modelos reserva (`PROV[x].alt`) em 5xx ou 429.
