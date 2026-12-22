@@ -54,11 +54,18 @@ App Android pessoal de registro e acompanhamento de treinos (musculação, cardi
 - Java: o SDK Android completo não é necessário para conferir sintaxe; `javac` com `android.jar` no classpath e um stub de `R` e `GoogleLogin` basta. O build real é no GitHub.
 - Firebase empacotado: `fb.js` é gerado com `npx esbuild fb-entry.js --bundle --minify --format=iife --target=es2020` (o `fb-entry.js` não está no repositório; recrie se precisar mudar o SDK).
 
+## Corpo 3D, recomendações e ilustrações
+
+- `corpo3d.js` + `corpo3d.bin`: visualizador WebGL próprio, sem biblioteca, carregado só quando o usuário escolhe 3D (`treinos.corpo` no localStorage). A malha tem só o lado direito (espelhado no desenho) e um rótulo de músculo por vértice; a ordem de `NM` no JS e no gerador precisa ser igual. Gerador: `python3 tests/corpo3d_malha.py .68 app/src/main/assets/corpo3d.bin` (numpy, scikit-image, fast-simplification).
+- `mount3D()` roda a cada `render()`; sem WebGL, volta para o 2D. Toque em músculo (2D ou 3D): `musTap(m)` → lista na tela `#corpo` ou diálogo nas outras. Ranking em `musRec()`.
+- `assets/ex/<id>.webp`: ilustrações da Everkinetic (CC BY-SA 4.0: manter o crédito em `exFig` e `ex/LICENCA.txt`), duas posições lado a lado, só o canal alfa importa. A lista de quem tem imagem é `EXI`; `EX1` = uma posição só. 8 exercícios não têm ilustração.
+- Treinador: `aiAsk()` repete em erro 5xx e troca para os modelos reserva (`PROV[x].alt`) em 5xx ou 429.
+
 ## Testes (pasta `tests/`)
 
 Scripts Playwright em Python que sobem `python -m http.server` na pasta de assets e simulam a ponte Android e o Firebase. Rodar de dentro de `tests/`: `pip install playwright && python -m playwright install chromium`, depois `python t15.py` etc. Imagens de tela vão para `tests/out/` (não versionar).
 
-- `t6` progressão de carga/reps e pirâmide · `t7` conta e sincronização (Firebase simulado) · `t9` perfil e configurações · `t10` telas de cadastro e cardio/HIIT · `t11` Treinador (API simulada, três provedores e migração da chave antiga) · `t12` varredura visual em 360/390/430/760/1024, claro e escuro · `t13` fluxo completo de treino, histórico, temas, teclado · `t15` Fase 1 (biblioteca, migração, notas, RIR, cadência, substituição, backup) · `t16` Fases 2 a 5 (músculos, ciclos/deload, calendário, relatórios, arquivos, ficha compartilhada, timer, conquistas, atalhos do Muse).
+- `t6` progressão de carga/reps e pirâmide · `t7` conta e sincronização (Firebase simulado) · `t9` perfil e configurações · `t10` telas de cadastro e cardio/HIIT · `t11` Treinador (API simulada, três provedores e migração da chave antiga) · `t12` varredura visual em 360/390/430/760/1024, claro e escuro · `t13` fluxo completo de treino, histórico, temas, teclado · `t15` Fase 1 (biblioteca, migração, notas, RIR, cadência, substituição, backup) · `t17` corpo 2D/3D, recomendações, ilustrações e volta para o 2D sem WebGL · `t16` Fases 2 a 5 (músculos, ciclos/deload, calendário, relatórios, arquivos, ficha compartilhada, timer, conquistas, atalhos do Muse).
 - Todos passavam no build 17. Rode a suíte inteira depois de qualquer mudança. Cada linha `errors []` no fim indica que a página não teve erro de JavaScript.
 
 ## Pendências (próximos passos)

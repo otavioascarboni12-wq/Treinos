@@ -192,3 +192,6 @@ Classe `.chip`, agrupada em `.chips` (8 entre chips).
 - Temporizador (`.timer`): números em Barlow Condensed 800, de 88 a 160; trabalho em `--or`, descanso em `--mut`.
 - Conquistas (`.ach`): cartões com raio 12 e borda `--line` (conquistada: `--or` a 50%), barra de progresso padrão.
 - Ferramentas do Treinar (`.tools`): quatro botões de 72 de altura com ícone e rótulo Label S.
+- Corpo 2D/3D (`bodyMap`, classe `.bodyv`): seletor `.b3seg` de 176 de largura; o 2D mostra as duas figuras e o 3D um canvas de 440 de altura (máximo 360 de largura) com Frente, Lado e Costas. As cores dos músculos são as mesmas nos dois modos.
+- Ilustração de exercício (`.exfig`): duas posições lado a lado com legenda Body S 13; o botão "Ver movimento" alterna as duas a cada 1 segundo. O desenho é uma máscara pintada com `--ink`, então segue o tema.
+- Miniatura de exercício (`.xth`): 56 × 56, raio 8, fundo `--ink` a 6%; traço "–" quando não há ilustração.
