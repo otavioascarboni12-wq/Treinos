@@ -12,6 +12,7 @@ BR="""window.__sent=[];window.AndroidBridge={setWidget(){},setTheme(){},healthAv
 healthRead(d){setTimeout(()=>__hcRead(true,%s),30)},
 aiRequest2(id,prov,key,body){window.__prov=prov;window.__key=key;return this.aiRequest(id,key,body)},
 aiRequest(id,key,body){__sent.push(JSON.parse(body));const b=JSON.parse(body);let r;
+ const f=window.__fail&&__fail(b.model);if(f){setTimeout(()=>__aiDone(id,false,f),20);return}
  if(key==='ruim'){setTimeout(()=>__aiDone(id,false,'HTTP 401 {"error":"invalid key"}'),20);return}
  if(/ficha/i.test(b.messages[b.messages.length-1].content))r={choices:[{message:{role:'assistant',content:'Montei uma ficha **A** focada em peito:\\n- 4 exercícios\\n- progressão de carga',tool_calls:[{id:'t1',type:'function',function:{name:'criar_ficha',arguments:JSON.stringify({nome:'A · Peito e tríceps',exercicios:[{nome:'Supino reto',grupo:'Peito',series:4,reps:8,progressao:'carga',incremento_kg:2.5},{nome:'Tríceps corda',grupo:'Tríceps',series:3,reps:12}]})}}]}}]};
  else r={choices:[{message:{role:'assistant',content:'### Sua semana\\n- Você treinou **3 vezes**.\\n- Dormiu em média 6,9 h.\\nDurma mais.'}}]};
@@ -53,5 +54,19 @@ async def main():
         last=(await pg.evaluate('__sent'))[-1];print('META:',await pg.evaluate('window.__prov'),last['model'],'| chaves separadas:',await pg.evaluate("JSON.parse(localStorage.getItem('treinos.ia')).keys"))
         await pg.evaluate("localStorage.setItem('treinos.ia',JSON.stringify({key:'antiga',model:'muse-spark-1.3',saude:true}))");await pg.reload();await pg.wait_for_timeout(300)
         print('MIGRAÇÃO chave antiga -> provedor:',await pg.evaluate("document.querySelector('#c-ia .seg .on')?.textContent"),'| chave:',await pg.input_value('#ai-key'))
+        # servidor cheio, limite e chave inválida
+        E503='HTTP 503 [{"error":{"code":503,"message":"This model is currently experiencing high demand."}}]'
+        await pg.evaluate("localStorage.setItem('treinos.ia',JSON.stringify({prov:'gemini',keys:{gemini:'k'},models:{},saude:true}));localStorage.removeItem('treinos.chat')");await pg.goto('http://localhost:8776/index.html#coach');await pg.reload();await pg.wait_for_timeout(300)
+        async def ask(js,ms):
+            await pg.evaluate("window.__sent=[];window.__fail="+js+";0");await pg.fill('#ai-in','oi');await pg.click('#fai button');await pg.wait_for_timeout(ms)
+            return [x['model'] for x in await pg.evaluate('__sent')],await pg.locator('.msg').last.inner_text()
+        e=json.dumps(E503)
+        r=await ask("(()=>{let n=0;return m=>n++?'':%s})()"%e.replace("n++","n++"),3500);print('503 uma vez:',r)
+        r=await ask("m=>m==='gemini-3.8-flash'?%s:''"%e,3500);print('503 no principal:',r)
+        r=await ask("m=>m==='gemini-3.8-flash'?'HTTP 429 quota':''",600);print('429 no principal:',r)
+        r=await ask("m=>%s"%e,3500);print('503 em todos:',r)
+        await pg.screenshot(path=OUT+'m503.png')
+        n=await pg.locator('.msg.user').count();await pg.evaluate('window.__fail=null');await pg.click('[data-a=airetry]');await pg.wait_for_timeout(500);print('tentar de novo:',await pg.locator('.msg.erro').count(),'erros | perguntas',n,'->',await pg.locator('.msg.user').count())
+        r=await ask("m=>'HTTP 400 [{\"error\":{\"message\":\"API key not valid.\"}}]'",600);print('chave inválida 400:',r)
         print('errors',errs);await b.close()
 asyncio.run(main());srv.kill()

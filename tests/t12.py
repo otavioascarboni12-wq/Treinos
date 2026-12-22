@@ -18,7 +18,7 @@ W.append({"id":"h1","type":"hiit","date":d(0),"name":"Circuito","fmt":"AMRAP","m
 W.sort(key=lambda w:w['date'])
 ST={"workouts":W,"plans":[{"id":"pA","name":"A · Peito","ex":[{"name":"Supino reto","group":"Peito","sets":3,"reps":10,"prog":"carga","inc":"2.5"},{"name":"Crucifixo","group":"Peito","sets":3,"reps":12}]},{"id":"pB","name":"B · Costas","ex":[{"name":"Remada curvada","group":"Costas","sets":4,"reps":8}]}],
  "goals":[{"id":"g1","kind":"freq","target":"4"}],"body":[{"date":d(60),"peso":78},{"date":d(5),"peso":76,"cint":84}],"rest":90,"profile":{"nome":"Otávio André","sexo":"M","altura":"175","nasc":"2005-05-10"}}
-VIEWS=['painel','treinar','historico','progresso','perfil','config','coach','planos','biblioteca','exercicio:supino-reto','musculos','ciclos','calendario','relatorios','conquistas','timer']
+VIEWS=['painel','treinar','historico','progresso','perfil','config','coach','planos','biblioteca','exercicio:supino-reto','musculos','ciclos','calendario','relatorios','conquistas','timer','corpo']
 async def main():
     async with async_playwright() as p:
         b=await p.chromium.launch(**LAUNCH)
