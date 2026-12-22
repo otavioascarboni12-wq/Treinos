@@ -30,7 +30,7 @@ App Android pessoal de registro e acompanhamento de treinos (musculação, cardi
 
 - `localStorage`: `treinos.v1` (objeto principal `S`), `treinos.sessao` (treino em andamento), `treinos.tema`, `treinos.ia` ({prov, keys:{gemini,groq,meta}, models, saude}: IA do Treinador, NUNCA sincronizar nem exportar), `treinos.chat`, `treinos.hc` (leitura do Health Connect). Fotos no IndexedDB `treinos-fotos`.
 - `S` tem: `workouts`, `plans`, `goals`, `body`, `photos`, `rest`, `profile` (inclui `lim`, limitações), `bar`, `plates`, `hc`, `rpe`, `rir`, `xlib` (exercícios próprios), `xnotes` ({idExercicio: nota permanente}), `xfav`, `eqp` (equipamentos disponíveis), `cycles`, `sched` (calendário: {data: {p: idFicha|'rest'|''}}), `mgoals` (metas de séries por músculo), `secw` (peso das séries indiretas), `achOff`, `v: 2`, `sample`.
-- Treino: `{id, type:'musc'|'cardio'|'hiit', date:'AAAA-MM-DD', name, notes, dur, t0, planId, ex:[{name, xid, group, ss, note, tempo, sets:[{kg, reps, t, rpe, rir, tp, tr}]}]}`. Tipos de série `t`: `w` aquecimento, `d` drop, `f` falha, `rp` rest-pause, `my` myo-reps, `cl` cluster, `pa` parciais (`rp/my/cl/pa` contam volume, não 1RM/recordes: `NOPR`).
+- Treino: `{id, type:'musc'|'cardio'|'hiit', date:'AAAA-MM-DD', name, notes, dur, t0, planId, ex:[{name, xid, group, ss, note, tempo, sets:[{kg, reps, t, rpe, rir, tp, tr}]}]}`. Tipos de série `t`: `w` aquecimento, `d` drop, `f` falha, `rp` rest-pause, `my` myo-reps, `cl` cluster, `pa` parciais, `s7` 7x7x7 (`rp/my/cl/pa/s7` contam volume, não 1RM/recordes: `NOPR`).
 - Exercícios: catálogo `XC` (71, IDs fixos como `supino-reto`) + `S.xlib` (IDs `u-...`). Funções: `X(id)`, `xidOf(nome)` (aceita apelidos), `ensureX(nome, grupo)` (cria exercício próprio para nome novo), `xOfE(e)`.
 - **Ao criar um campo novo em `S`**: inclua em `norm()`/`migrate()` (com padrão seguro), `cfgBody()` (nuvem), `exportData()` (backup) e `mergeCloud()` (união com a nuvem). `norm` descarta campos que não conhece.
 - Migração: `migrate()` roda em `norm()` (carregar, importar, mesclar nuvem). Nunca apague registros; backups v1 continuam importando.
@@ -63,11 +63,17 @@ App Android pessoal de registro e acompanhamento de treinos (musculação, cardi
 - `assets/ex/<id>.webp`: ilustrações da Everkinetic (CC BY-SA 4.0: manter o crédito em `exFig` e `ex/LICENCA.txt`), duas posições lado a lado, só o canal alfa importa. A lista de quem tem imagem é `EXI`; `EX1` = uma posição só. 8 exercícios não têm ilustração.
 - Treinador: `aiAsk()` repete em erro 5xx e troca para os modelos reserva (`PROV[x].alt`) em 5xx ou 429.
 
+## Métodos e treinos prontos
+
+- `MT` (métodos: 7x7x7, drop set, pirâmides, 5x5...) e `MDL` (treinos prontos), na tela `#metodos`. `mk(n,R)` devolve as séries: `p` = fração do 1RM estimado, `r` = reps, `t` = tipo da série. `ids` = exercícios que combinam.
+- O método fica no campo `mt` do exercício (ficha, sessão e treino salvo). Ao iniciar: `planEx` → `planMt` → `mtSets` (repete a carga da última vez no mesmo método; senão sugere pelo 1RM; senão deixa vazio). Exercício com `mt` ignora a progressão da ficha.
+- `lastPlain()` = última vez sem método, para a carga leve de um método não virar a carga da série normal. `noRest()` = sem descanso antes de queda (`d`) e das parciais. Descanso do método: `MT[x].rest`.
+
 ## Testes (pasta `tests/`)
 
 Scripts Playwright em Python que sobem `python -m http.server` na pasta de assets e simulam a ponte Android e o Firebase. Rodar de dentro de `tests/`: `pip install playwright && python -m playwright install chromium`, depois `python t15.py` etc. Imagens de tela vão para `tests/out/` (não versionar).
 
-- `t6` progressão de carga/reps e pirâmide · `t7` conta e sincronização (Firebase simulado) · `t9` perfil e configurações · `t10` telas de cadastro e cardio/HIIT · `t11` Treinador (API simulada, três provedores e migração da chave antiga) · `t12` varredura visual em 360/390/430/760/1024, claro e escuro · `t13` fluxo completo de treino, histórico, temas, teclado · `t15` Fase 1 (biblioteca, migração, notas, RIR, cadência, substituição, backup) · `t17` corpo 2D/3D, recomendações, ilustrações e volta para o 2D sem WebGL · `t16` Fases 2 a 5 (músculos, ciclos/deload, calendário, relatórios, arquivos, ficha compartilhada, timer, conquistas, atalhos do Muse).
+- `t6` progressão de carga/reps e pirâmide · `t7` conta e sincronização (Firebase simulado) · `t9` perfil e configurações · `t10` telas de cadastro e cardio/HIIT · `t11` Treinador (API simulada, três provedores e migração da chave antiga) · `t12` varredura visual em 360/390/430/760/1024, claro e escuro · `t13` fluxo completo de treino, histórico, temas, teclado · `t15` Fase 1 (biblioteca, migração, notas, RIR, cadência, substituição, backup) · `t18` métodos e treinos prontos · `t17` corpo 2D/3D, recomendações, ilustrações e volta para o 2D sem WebGL · `t16` Fases 2 a 5 (músculos, ciclos/deload, calendário, relatórios, arquivos, ficha compartilhada, timer, conquistas, atalhos do Muse).
 - Todos passavam no build 17. Rode a suíte inteira depois de qualquer mudança. Cada linha `errors []` no fim indica que a página não teve erro de JavaScript.
 
 ## Pendências (próximos passos)
