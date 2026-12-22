@@ -1,0 +1,4 @@
+Ilustrações dos exercícios: Everkinetic (Greg Priday), https://github.com/everkinetic/data
+Licença: Creative Commons Attribution-ShareAlike 4.0 (CC BY-SA 4.0), https://creativecommons.org/licenses/by-sa/4.0/
+Alterações: recorte, junção das duas posições em um arquivo, fundo transparente, redução de tamanho e conversão para WebP.
+Estas versões adaptadas são distribuídas sob a mesma licença.
